@@ -1,0 +1,198 @@
+# Openmarket MCP
+
+A separate, signed-out marketplace search service. Runs on Railway without a
+Postgres instance, account sessions, browser profiles or dependencies on the
+Openmarket account backend. Facebook is the only enabled marketplace today.
+
+See [deployment status and measured results](DEPLOYMENT.md) for the signed-out
+Railway tests and the comparison with direct requests.
+
+## Why we're building this
+
+We want to learn whether people come back for local shopping searches and
+recommend Openmarket to others. A useful first interaction should be as simple
+as asking an agent, “Find a used bike under $300 within two miles of me.”
+If the agent lacks a search center, it should ask for a city or a point the
+user chooses. Results should show the center used, approximate distances,
+prices, listing links and any limits on coverage. Keep radius filtering free.
+
+**Private alpha today.** Facebook retrieval is signed out. The Railway MCP
+still requires a private bearer key. The following are goals for public access,
+not features enabled by this deployment.
+
+- **Make the first search free.** Once someone enables the connector in their
+  agent, ordinary searches and listing details should work without an Openmarket
+  account, API key, Facebook login, wallet or checkout. Respect the host's
+  consent prompts. Never share the alpha key to achieve this.
+- **Make it easy to find and recommend.** Offer one stable remote MCP URL,
+  short setup instructions for Claude, ChatGPT and other compatible clients,
+  and an indexable page with example prompts and honest radius limitations.
+  Pursue directories where eligible. Publishing a URL alone does not make an
+  agent discover or enable a tool.
+- **Subsidize learning within a fixed budget.** Before anonymous access, cap
+  total proxy spend across restarts, alert before exhaustion and bound request
+  bursts. Keep cache reuse and candidate limits. Shared agent hosts can send
+  many users through one IP, so avoid treating an IP as a person. When the
+  budget runs out, serve valid cache hits and return a clear temporary limit
+  for new work. Never report a limit as zero matches or start charging.
+- **Measure usefulness and cost together.** Track successful searches, failures,
+  radius exclusions, cache hits, latency and proxy bytes per successful search,
+  including traffic spent on failures. Use voluntary feedback or aggregate
+  client metrics for repeat use and referrals. Avoid logging queries or precise
+  locations. Revisit the budget using provider bills and observed demand.
+- **Defer monetization.** If sustained automation becomes expensive, test
+  optional paid access for bulk searches or monitoring separately. Clients
+  with an authorized spending budget could use [x402](https://developers.cloudflare.com/agents/tools/payments/x402/charge-for-mcp-tools/)
+  or [Machine Payments Protocol](https://mpp.dev/guides/monetize-mcp-server).
+  Keep standard search usable by clients without payment support.
+
+**Distribution depends on data access.** Confirm permission for each source
+before public rollout. [Meta requires prior permission for automated collection](https://about.fb.com/news/2021/04/how-we-combat-scraping/),
+even for publicly visible data. Check each host's rules separately.
+[OpenAI's plugin guidelines](https://developers.openai.com/plugins/plugin-guidelines)
+exclude primarily unofficial connectors and restrict digital sales and upsells.
+Do not assume directory approval for the current Facebook adapter.
+
+## Tools and location contract
+
+Streamable HTTP at `/mcp`, using the official MCP Go SDK. Two read-only tools:
+
+- `search_listings`: `query`, `radius`, and either `location` (city) or both
+  `latitude` / `longitude`. Optional `radius_unit` (`km`, default, or `miles`),
+  `limit` (default 5, maximum 10), `min_price`, `max_price`, `marketplace`.
+- `get_listing`: `listing_id` and optional `marketplace` (default `facebook`).
+
+Example tool arguments:
+
+```json
+{"query":"desk","location":"San Francisco, CA, United States","radius":5,"radius_unit":"miles"}
+```
+
+```json
+{"query":"bicycle","latitude":37.7793,"longitude":-122.419,"radius":2,"radius_unit":"miles"}
+```
+
+Coordinates represent the requested search center. City names resolve to city
+centers; the resolved name and coordinates are returned. Include state/country
+where possible. Mismatched or ambiguous city results are rejected. This is not
+an address geocoder. Radius must be positive and at most 500 km. Distances in
+responses are always kilometers; prices retain the source listing currency.
+
+Facebook accepts whole kilometers for candidate searches. We round up at that
+step only. A two-mile request searches a 4 km circle and filters the results
+at exactly 3.218688 km. We request local pickup
+candidates, fetch each candidate's approximate coordinates from its detail,
+and apply a great-circle distance check ourselves. Unknown coordinates and
+outside-radius results are excluded and counted separately. Published points
+are approximate: this cannot guarantee the actual pickup address is inside the
+circle. Do not advertise exact pickup distance.
+
+The alpha scans at most one source page (24 candidates) and may stop early once
+it fills the requested limit. Returned results are sorted by distance among the
+candidates examined, not guaranteed to be the nearest items on Facebook.
+`candidates_scanned`, exclusion counts, `more_candidates`, `stop_reason` and
+warnings make coverage explicit. Keyword relevance remains Facebook's matching;
+semantic ranking and pagination are future work. Source failures return MCP tool
+errors, never an empty successful search. Listing text is untrusted seller content.
+
+## Retrieval and future marketplaces
+
+Facebook requests reuse the cookie-free request shapes from
+`apps/ios/Sources/Engine/AnonymousFeedClient.swift` and the anonymous detail
+operations. This implementation uses direct HTTP, not a browser process. It
+sends `__user=0` / `av=0`, uses no cookie jar or Facebook account, and
+does not follow login redirects. There is no browser fallback yet.
+
+`internal/marketplace.Provider` is the adapter boundary. Register future adapters
+under names such as `ebay` or `vinted` in `cmd/mcp/main.go`. Listing IDs stay scoped
+to their provider. Those adapters must define their own location and delivery
+semantics; a shipping marketplace must not silently inherit Facebook's local
+pickup guarantees. Unsupported marketplace names currently return an error.
+
+No database is necessary for the experiment. Bounded in-memory caches hold:
+
+| Data | TTL | Maximum entries |
+| --- | --- | --- |
+| Whole search | 30 seconds | 128 |
+| Listing core | 60 seconds | 512 |
+| Listing photos | 60 seconds | 256 |
+| Approximate listing coordinates | 1 hour | 2,048 |
+| City centers | 24 hours | 256 |
+
+Concurrent identical cache lookups share work; failures are not cached.
+Observation timestamps expose freshness. Coordinates can be reused across
+queries without preserving old prices for an hour. Restarting loses all caches.
+Add persistent storage only when measured reuse, saved searches, listing history
+or cross-replica coordination justifies it; key records by `(marketplace, id)`.
+
+## Run and validate
+
+Go 1.26.2 or later:
+
+```sh
+# Generate MCP_API_KEY with at least 32 random characters; store in .env.local.
+set -a
+. ./.env.local
+set +a
+go run ./cmd/mcp
+```
+
+`PORT` defaults to 8080. `.env.local` is ignored by git and excluded from the
+Docker image. The server does not load env files automatically.
+
+For proxied retrieval, set `FACEBOOK_PROXY_URL` to an HTTP or HTTPS proxy URL
+with the login, password, hostname and port. Percent-encode credentials as URL
+components. Quote the whole value when using a shell. Only the Facebook client
+uses this setting. It keeps TLS verification on and returns a tool error if
+the configured proxy fails. An empty setting uses the default Go transport.
+Use the same setting in Railway's MCP service variables. Keep real values out
+of source control and Docker build contexts.
+
+```sh
+go test -race ./...
+go vet ./...
+MCP_LIVE_TEST=1 go test ./internal/marketplace -run TestLiveFacebook -v -count=1
+python3 scripts/smoke.py https://HOST/mcp
+```
+
+The smoke script reads the key from its environment or `.env.local`, performs
+protocol initialization, tests city and coordinate searches, independently
+recomputes distances, measures a repeated search and reads one listing's photos.
+It prints timings and counts without listing content or credentials.
+
+## Deployment and operations
+
+Deploy only this directory to its own Railway service using the included
+Dockerfile. Infrastructure settings live in `.railway/railway.ts`; the named
+`openmarket-mcp` partial owns only this service. New Railway services no longer
+read the legacy `railway.toml` format. Run `npm ci --prefix .railway`, then
+`railway config plan --file .railway/railway.ts` before applying configuration.
+Set `MCP_API_KEY` as a service variable. Keep one
+replica initially: request pacing and caches are process-local. No database,
+volume or Facebook secrets are needed. `/health` is a process liveness check;
+it deliberately does not fetch Facebook or claim upstream availability.
+
+Private alpha clients must support the custom authorization header
+`Authorization: Bearer <MCP_API_KEY>`. Keep authentication in place until
+the public access safeguards above are ready.
+
+Two tool calls can run concurrently. Facebook requests start at least 500 ms
+apart; searches have a 45-second deadline and details 25 seconds. No automatic
+retry storm: HTTP 403/429 or recognized GraphQL throttling starts a shared
+cooldown. HTTP 403 is reported as access denied, distinct from HTTP 429 or a
+recognized rate-limit error. Capacity errors and upstream errors remain distinguishable. JSON logs
+record operation/tool names, durations and result counts, without queries,
+coordinates, credentials or upstream bodies. The `proxy_bytes_total` field counts
+bytes in both directions on the proxy connections, including TLS overhead.
+Subtract consecutive totals to measure traffic during an isolated test. Totals
+reset at process restart and can differ from the provider's billing meter.
+
+`FACEBOOK_REQUEST_INTERVAL_MS` is configurable (100–10000 ms). Rotating source
+operations can be updated using `FACEBOOK_SEARCH_DOCUMENT_ID`,
+`FACEBOOK_DETAIL_DOCUMENT_ID`, `FACEBOOK_MEDIA_DOCUMENT_ID`, and
+`FACEBOOK_LOCATION_DOCUMENT_ID`. These are undocumented source operations and
+can change; protocol/radius tests do not guarantee future Facebook availability.
+
+Environment overrides added in Railway should also be represented with `preserve()`
+in `.railway/railway.ts` before the next IaC apply; that file manages MCP variables.
+The original API and Postgres are deliberately outside its named partial.

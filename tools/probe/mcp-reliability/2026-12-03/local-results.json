@@ -1,0 +1,84 @@
+{
+  "environment": "local macOS, fresh Chrome context, no Facebook login or proxy",
+  "results": [
+    {
+      "check": "go_direct_search",
+      "duration_ms": 776,
+      "listings": 15,
+      "listings_with_coordinates": 0,
+      "outcome": "ok"
+    },
+    {
+      "check": "go_probe_exit",
+      "code": 0
+    },
+    {
+      "check": "cooldown",
+      "seconds": 65
+    },
+    {
+      "check": "browser_search_page",
+      "status": 200,
+      "ms": 2720,
+      "path": "/marketplace/sanfrancisco/search/",
+      "visible_listing_links": 15,
+      "embedded_listings": 15,
+      "embedded_coordinates": 0,
+      "coordinate_paths": [],
+      "authenticated_cookie": false,
+      "anonymous_cookie_names": [
+        "datr",
+        "sb",
+        "wd",
+        "dpr"
+      ]
+    },
+    {
+      "check": "browser_observed_requests",
+      "requests": []
+    },
+    {
+      "check": "browser_context_search",
+      "status": 200,
+      "ms": 765,
+      "errors": [],
+      "listings": 15,
+      "coordinates": 0
+    },
+    {
+      "check": "individual_location_control",
+      "status": 200,
+      "ms": 1470,
+      "errors": [],
+      "id_matched": true,
+      "has_location": true
+    },
+    {
+      "check": "individual_location_control",
+      "status": 200,
+      "ms": 1138,
+      "errors": [],
+      "id_matched": true,
+      "has_location": true
+    },
+    {
+      "check": "batch_location_control",
+      "status": 200,
+      "ms": 82,
+      "errors": [
+        {
+          "code": 1675002,
+          "summary": "Incorrect Query",
+          "description": "The query provided was invalid.",
+          "debug_info": null,
+          "is_transient": false
+        }
+      ],
+      "matched_targets_with_coordinates": 0,
+      "expected": 2
+    },
+    {
+      "check": "probe_complete"
+    }
+  ]
+}

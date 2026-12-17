@@ -1,0 +1,72 @@
+{
+  "environment": "Railway temporary service, fresh Chromium context, no Facebook login or proxy",
+  "deployment": "f96d0b2e-6710-4673-9678-2f0aa7316520",
+  "results": [
+    {
+      "check": "source_error",
+      "error": {
+        "code": 1675004,
+        "message": "Rate limit exceeded",
+        "severity": "CRITICAL"
+      },
+      "http_status": 200
+    },
+    {
+      "check": "go_direct_search",
+      "duration_ms": 362,
+      "listings": 0,
+      "listings_with_coordinates": 0,
+      "outcome": "upstream_throttled"
+    },
+    {
+      "code": 0,
+      "check": "go_probe_exit"
+    },
+    {
+      "check": "cooldown",
+      "seconds": 65
+    },
+    {
+      "anonymous_cookie_names": [
+        "datr",
+        "fr",
+        "sb",
+        "wd"
+      ],
+      "check": "browser_search_page",
+      "ms": 3139,
+      "path": "/login/",
+      "status": 200,
+      "embedded_listings": 0,
+      "embedded_coordinates": 0,
+      "coordinate_paths": [],
+      "visible_listing_links": 0,
+      "authenticated_cookie": false
+    },
+    {
+      "check": "browser_observed_requests",
+      "requests": []
+    },
+    {
+      "ms": 40,
+      "coordinates": 0,
+      "check": "browser_context_search",
+      "errors": [
+        {
+          "code": 1675004,
+          "message": "Rate limit exceeded",
+          "severity": "CRITICAL"
+        }
+      ],
+      "status": 200,
+      "listings": 0
+    },
+    {
+      "reason": "not_enabled",
+      "check": "batch_skipped"
+    },
+    {
+      "check": "probe_complete"
+    }
+  ]
+}

@@ -1,0 +1,114 @@
+# Openmarket MCP private alpha
+
+## December 17, 2026 — DataImpulse trial on Railway
+
+The [Railway deployment](https://railway.com/project/89a3d084-cf52-4059-8a62-f47c1926c883/service/cece0944-29f9-46fa-bb3c-56c476a82b8d?id=f390aff2-fbdd-47cd-8e33-b1eb22add7f7)
+passed its health check. Both signed-out searches and one listing detail lookup
+worked through the configured proxy at https://mcp-production-ab462864.up.railway.app/mcp.
+The endpoint requires the existing MCP bearer key. Only the Facebook client
+uses `FACEBOOK_PROXY_URL`. Both secrets live in Railway service variables.
+
+The December 17 run of `scripts/smoke.py` requested up to three listings per
+query. Times include the round trip from the test client to Railway.
+
+| Tool call | Outcome | Time | Proxy traffic |
+| --- | --- | ---: | ---: |
+| Desk, San Francisco city center, 5 km | Inspected 6, excluded 1 outside, returned 3, farthest 1.93 km | 6.103 s | 746,203 bytes |
+| Bicycle, Inner Sunset coordinates, 2 miles | Inspected 15, excluded 13 outside, returned 2, farthest 1.75 mi | 12.782 s | 1,813,025 bytes |
+| Immediate bicycle repeat | Identical cached result, no upstream requests | 0.156 s | 0 bytes |
+| Desk detail after search | ID matched, location present, 2 photo URLs, core cached | 0.272 s | 5,318 bytes |
+
+The script verified the requested origins, radius conversion and distances
+from all five published points. Facebook supplies approximate locations.
+The bicycle search stopped at the first source page, so more matches may exist.
+The final run logged 25 successful upstream requests, including 21 core
+detail lookups. Two cold searches cannot establish sustained reliability.
+The proxy counter measures both directions at the socket, including TLS.
+At an assumed $1 per decimal GB, the two cold searches average about $1.28
+per 1,000 searches at this mix. Provider billing may differ.
+
+During the first rollout, Facebook returned error 1675012 for the fractional
+kilometer radius. The same diagnostic query succeeded after rounding up to
+4 km for candidate retrieval. The service still enforces the requested
+3.218688 km cutoff on those candidates. A regression test covers a point
+inside 4 km but beyond two miles. Go race tests and vet passed.
+
+## Historical baseline — December 3, 2026
+
+Direct requests from Railway received Facebook rate-limit errors during the
+initial deployment. The same code retrieved public listings locally.
+
+- Endpoint: https://mcp-production-ab462864.up.railway.app/mcp
+- Health: https://mcp-production-ab462864.up.railway.app/health
+- Railway project: `openmarket` (`89a3d084-cf52-4059-8a62-f47c1926c883`)
+- Environment: `production`
+- Separate service: `mcp` (`cece0944-29f9-46fa-bb3c-56c476a82b8d`)
+- Final code deployment: `7effbff1-b016-44f3-90bd-44b030fcca91` — SUCCESS
+- Region: `us-east4-eqdc4a`, one replica
+- Authentication: bearer key stored in Railway's MCP_API_KEY and the ignored,
+  mode-0600 local `.env.local`. No Facebook credentials.
+- Database: none. Existing `api` and Postgres were not modified.
+
+## Measured results
+
+These are individual smoke checks, not latency percentiles or a load test.
+
+| Check | Outcome |
+| --- | --- |
+| Local anonymous city search, desk, San Francisco, 5 km, limit 3 | 3 listings / 3 inspected, 3.721 seconds |
+| Local control with final code | 3 listings / 3 inspected, 3.336 seconds |
+| Immediate repeat of same local search | Under 1 ms, in-memory hit |
+| Local detail/photos after search enrichment | 104 ms and 175 ms in the two runs; 2 photos |
+| Railway initialization and tools/list | Passed; Streamable HTTP protocol 2025-11-25, both tools discoverable |
+| Railway process health check | Passed |
+| Final Railway city resolution | HTTP 200, successful, 800 ms |
+| Final Railway listing search | HTTP 200 containing a recognized GraphQL rate-limit error, 63 ms upstream |
+| Final end-to-end Railway search tool call | Error in 1.292 seconds; no successful listings claimed |
+
+Earlier Railway coordinate and city attempts also produced throttling errors.
+The final log distinguishes the GraphQL rate limit from an HTTP 403 or 429:
+HTTP status alone would have mislabeled it as a successful fetch. The service
+starts a cooldown and returns an MCP tool error rather than pretending there
+are no listings.
+
+Pinning `Accept-Language` to English made the source city classification work
+from Railway. It did not resolve the listing-search rate limit. The local
+control used the same final code and succeeded without cookies or login. This
+is evidence of an environment-dependent access problem; it does not prove a
+specific IP reputation mechanism or that a residential worker will always work.
+
+## Validation and next decision
+
+`go test -race ./...` and `go vet ./...` passed. Tests cover city/coordinate
+validation, unit conversion, strict radius rejection, missing locations,
+cross-query coordinate reuse, malformed source responses, wrong listing IDs,
+403 versus 429, cooldown behavior, MCP schemas and tool errors, bearer auth,
+and browser Origin checks.
+
+Source coverage remains limited to 24 candidates per search and approximate
+published locations. The live local check returned only three candidates and
+had no outside-radius exclusions; synthetic tests exercise exclusions. No
+claim of exhaustive recall, exact pickup distance, or production load capacity
+has been established.
+
+Keep the Railway MCP endpoint and adapter contract. Before inviting alpha users,
+resolve the retrieval access path. A separately tested signed-out retrieval
+worker is a possible next experiment; no Mac Mini worker, residential proxy,
+login session, database, or fallback browser was configured in this pass.
+
+The deployment used an isolated upload containing only this service's code,
+with credentials excluded. It is a CLI deployment, not a configured GitHub
+continuous deployment pipeline. `.railway/railway.ts` manages only this MCP
+service through a named partial; run a plan before future configuration applies.
+
+## Follow-up: signed-out browser and batching test
+
+The [December 3 reliability experiment](../../tools/probe/mcp-reliability/2026-12-03/README.md)
+confirmed exact source error **1675004: Rate limit exceeded** on a fresh Railway
+instance. A fresh signed-out browser on that instance redirected to login; its
+GraphQL search returned the same error. Local Go and clean-browser controls
+each returned 15 listings. A two-listing core/location batch was rejected with
+1675002 even though both individual detail requests succeeded.
+
+The diagnostic service was temporary and removed. No browser, proxy or local
+retrieval worker has been added to the production MCP.

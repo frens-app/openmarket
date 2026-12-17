@@ -1,0 +1,588 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "# Actor information\n## [Facebook Marketplace Search API - Real-Time Listings by City](https://apify.com/topapi/facebook-marketplace-search-api) (`topapi/facebook-marketplace-search-api`)\n- **URL:** https://apify.com/topapi/facebook-marketplace-search-api\n- **[Pricing](https://apify.com/topapi/facebook-marketplace-search-api/pricing):** This Actor is paid per event:\n  - **Listing scraped**: Charged once per Facebook Marketplace listing returned after your filters (over HTTP: per listing in the response; in a batch run: per listing written to the dataset). A search that returns no listing is not charged. No start fee. ($0.0004 per event)\n  - **Listing details**: Charged once per returned listing that received details when 'Include listing details' is on: full description, every photo, condition and attributes, exact coordinates and distance, vehicle and property data. ($0.0008 per event)\n- **Stats:** 1 total users, 0 monthly users"
+    },
+    {
+      "type": "text",
+      "text": "# [Input schema](https://apify.com/topapi/facebook-marketplace-search-api/input)\n```json\n{\"title\":\"Facebook Marketplace Scraper\",\"type\":\"object\",\"schemaVersion\":1,\"properties\":{\"searchQueries\":{\"title\":\"🔎 Search keywords\",\"description\":\"What to search for on Marketplace, one per line, e.g. \\\"bike\\\", \\\"iphone 15\\\", \\\"honda civic\\\". Leave empty to browse the categories below instead. Facebook's search is fuzzy: turn on 'Only listings that contain the keyword' for strict results.\",\"type\":\"array\",\"prefill\":[\"bike\"]},\"location\":{\"title\":\"📍 Location\",\"description\":\"City, \\\"City, State\\\", postal code or \\\"lat,lng\\\", e.g. \\\"Austin, TX\\\", \\\"London, UK\\\", \\\"90210\\\", \\\"40.71,-74.00\\\". Several places: separate with ; (\\\"Austin, TX; Dallas, TX\\\"). Empty = New York, NY.\",\"type\":\"string\",\"prefill\":\"New York, NY\"},\"radiusKm\":{\"title\":\"📏 Radius (km)\",\"description\":\"Search radius around the location in km (Facebook's own filter; for visitors Facebook treats it as a hint, ~65 km). With 'Include listing details' on, listings farther than this are removed. Empty = Facebook's default.\",\"type\":\"integer\"},\"categories\":{\"title\":\"🗂️ Categories\",\"description\":\"Marketplace categories. Without keywords, each category is browsed; with keywords, each keyword is searched inside each category. Leave empty for all categories.\",\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"vehicles\",\"propertyrentals\",\"propertyforsale\",\"electronics\",\"home\",\"home-improvements\",\"garden\",\"apparel\",\"family\",\"toys\",\"sports\",\"hobbies\",\"instruments\",\"entertainment\",\"office-supplies\",\"pets\",\"classifieds\",\"free\"],\"enumTitles\":[\"Vehicles\",\"Property Rentals\",\"Home Sales\",\"Electronics\",\"Home Goods\",\"Home Improvement Supplies\",\"Garden & Outdoor\",\"Apparel\",\"Family\",\"Toys & Games\",\"Sporting Goods\",\"Hobbies\",\"Musical Instruments\",\"Entertainment\",\"Office Supplies\",\"Pet Supplies\",\"Classifieds\",\"Free Stuff\"]}},\"listingUrls\":{\"title\":\"🔗 Listing or search URLs\",\"description\":\"Marketplace listing URLs or ids (e.g. https://www.facebook.com/marketplace/item/1720207995949881/ or 1720207995949881), or a Marketplace search/category URL copied from your browser, which keeps its own filters (e.g. https://www.facebook.com/marketplace/la/search?query=sofa&maxPrice=300).\",\"type\":\"array\"},\"minPrice\":{\"title\":\"💲 Minimum price\",\"description\":\"Only listings priced at or above this amount, e.g. 50. Empty = no minimum.\",\"type\":\"integer\"},\"maxPrice\":{\"title\":\"💲 Maximum price\",\"description\":\"Only listings priced at or below this amount, e.g. 500. 0 = free items only. Empty = no maximum.\",\"type\":\"integer\"},\"condition\":{\"title\":\"🏷️ Condition\",\"description\":\"Only listings in these conditions. Leave empty for any condition.\",\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"new\",\"used_like_new\",\"used_good\",\"used_fair\"],\"enumTitles\":[\"New\",\"Used - like new\",\"Used - good\",\"Used - fair\"]}},\"sortBy\":{\"title\":\"🔀 Sort by\",\"description\":\"\\\"Newest first\\\" is the one for monitoring new listings (Facebook widens the area a little for it). \\\"Distance\\\" keeps results closest to the location.\",\"type\":\"string\",\"enum\":[\"best_match\",\"newest\",\"price_asc\",\"price_desc\",\"distance\"],\"default\":\"best_match\"},\"daysSinceListed\":{\"title\":\"📅 Date listed\",\"description\":\"Only listings posted within this window (Facebook's own filter; every row also carries listedAt). Pairs well with a daily schedule.\",\"type\":\"string\",\"enum\":[\"1\",\"7\",\"30\"],\"default\":\"\"},\"mustContainQuery\":{\"title\":\"🎯 Only listings that contain the keyword\",\"description\":\"Keep only listings whose title contains every word of the keyword (case-insensitive). Facebook also returns related items (\\\"bike\\\" finds bike racks and helmets); this makes results strict.\",\"type\":\"boolean\",\"default\":false},\"excludeKeywords\":{\"title\":\"🚫 Exclude words\",\"description\":\"Drop listings whose title (and description, when details are on) contains any of these words, comma-separated, e.g. \\\"parts, broken, wanted, rent\\\". Leave empty for no exclusions.\",\"type\":\"string\"},\"includeListingDetails\":{\"title\":\"📋 Include listing details\",\"description\":\"Adds the full description, every photo, condition and attributes, exact coordinates and distance, postal code, shipping flag, vehicle data (year, make, model, mileage, transmission, fuel, colours, title status, owners) and property data (type, beds, baths, address, walk/transit scores).\",\"type\":\"boolean\",\"default\":false},\"monitorMode\":{\"title\":\"🔁 Only new listings and price drops\",\"description\":\"Remembers every listing per search (in the named store below) and returns only listings not delivered before, plus known listings whose price dropped (changeType PRICE_DROP with previousPrice and priceDelta). Pair with 'Newest first' and a schedule. A search that keeps finding new listings is checked on every run; one that finds a few an hour is checked about every 15 minutes, and a quiet one every 10 to 30 minutes, however often the run is scheduled.\",\"type\":\"boolean\",\"default\":false},\"monitorStoreName\":{\"title\":\"🗄️ Monitor memory name\",\"description\":\"Name of the key-value store that keeps what earlier runs delivered, e.g. \\\"bikes-austin\\\". Use one name per alert; change it to start over.\",\"type\":\"string\",\"default\":\"facebook-marketplace-monitor\"},\"maxResultsPerQuery\":{\"title\":\"🔢 Max listings per search\",\"description\":\"Cap per keyword x category x location. Facebook pages 24 listings per request and paged 734 for one search in testing. 0 = no cap (up to 5,000).\",\"type\":\"integer\",\"default\":100,\"prefill\":24},\"maxItems\":{\"title\":\"🧮 Max listings in total\",\"description\":\"Cap for the whole run across all searches and listing URLs. 0 = no total cap.\",\"type\":\"integer\",\"default\":0},\"compact\":{\"title\":\"🗜️ Compact output\",\"description\":\"Core fields only (title, price, location, photo, date, category, details, monitor fields) - small rows for AI agents, MCP and spreadsheets.\",\"type\":\"boolean\",\"default\":false},\"proxyConfiguration\":{\"title\":\"🛡️ Proxy\",\"description\":\"Facebook serves Marketplace to residential IPs and redirects datacenter IPs to its login page, so residential is the default. Any other choice falls back to residential automatically when Facebook walls it.\",\"type\":\"object\",\"default\":{\"useApifyProxy\":true,\"apifyProxyGroups\":[\"RESIDENTIAL\"],\"apifyProxyCountry\":\"US\"}}}}\n```"
+    },
+    {
+      "type": "text",
+      "text": "# Server interface of topapi/facebook-marketplace-search-api\nmulti-tenant: requests are charged per event and start no run in your account.\n```json\n{\"tenancy\":\"multi-tenant\",\"baseUrl\":\"https://topapi--facebook-marketplace-search-api.apify.actor\",\"operationCount\":4,\"operations\":[{\"method\":\"GET\",\"path\":\"/search\",\"summary\":\"Search Facebook Marketplace listings\",\"parameters\":[{\"name\":\"query\",\"in\":\"query\",\"isRequired\":false,\"description\":\"What to search for, as typed into Marketplace's search box (e.g. \\\"road bike\\\"). Optional when a category or a url is given. Also accepted as q, keyword, searchQuery, search, term.\",\"schema\":{\"type\":\"string\",\"maxLength\":120},\"example\":\"road bike\"},{\"name\":\"location\",\"in\":\"query\",\"isRequired\":false,\"description\":\"Where to search: a city (\\\"Austin, TX\\\", \\\"London, UK\\\"), a US postal code, a Marketplace location slug (\\\"nyc\\\") or \\\"lat,lng\\\". Required unless the url carries a location. Also accepted as city, place, near, where.\",\"schema\":{\"type\":\"string\",\"maxLength\":120},\"example\":\"Austin, TX\"},{\"name\":\"category\",\"in\":\"query\",\"isRequired\":false,\"description\":\"A Marketplace category to search in (or to browse, without a query): vehicles, propertyrentals, propertyforsale, electronics, home, home-improvements, garden, apparel, family, toys, sports, hobbies, instruments, entertainment, office-supplies, pets, classifieds, free.\",\"schema\":{\"type\":\"string\",\"maxLength\":40},\"example\":\"vehicles\"},{\"name\":\"url\",\"in\":\"query\",\"isRequired\":false,\"description\":\"A facebook.com/marketplace search or category URL copied from the browser; its own query, location and filters are used (parameters you also send override them). Also accepted as searchUrl, startUrl, marketplaceUrl.\",\"schema\":{\"type\":\"string\",\"maxLength\":2000}},{\"name\":\"maxListings\",\"in\":\"query\",\"isRequired\":false,\"description\":\"How many listings to return (1-50). Use meta.nextCursor to read further. Also accepted as limit, maxItems, maxResults, count.\",\"schema\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":50,\"default\":20},\"example\":20},{\"name\":\"minPrice\",\"in\":\"query\",\"isRequired\":false,\"description\":\"Lowest price, in the listing currency (whole units).\",\"schema\":{\"type\":\"number\",\"minimum\":0},\"example\":100},{\"name\":\"maxPrice\",\"in\":\"query\",\"isRequired\":false,\"description\":\"Highest price, in the listing currency (whole units). 0 = free items only.\",\"schema\":{\"type\":\"number\",\"minimum\":0},\"example\":800},{\"name\":\"condition\",\"in\":\"query\",\"isRequired\":false,\"description\":\"Item condition, one or more of new, used_like_new, used_good, used_fair (comma-separated in a query string).\",\"schema\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"new\",\"used_like_new\",\"used_good\",\"used_fair\"]},\"maxItems\":4},\"example\":\"used_like_new,used_good\"},{\"name\":\"sortBy\",\"in\":\"query\",\"isRequired\":false,\"description\":\"best_match (Facebook's order), newest, price_asc, price_desc or distance.\",\"schema\":{\"type\":\"string\",\"enum\":[\"best_match\",\"newest\",\"price_asc\",\"price_desc\",\"distance\"],\"default\":\"best_match\"}},{\"name\":\"daysSinceListed\",\"in\":\"query\",\"isRequired\":false,\"description\":\"Only listings posted in the last N days (1, 7 or 30 are Marketplace's own choices).\",\"schema\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":30},\"example\":7},{\"name\":\"radiusKm\",\"in\":\"query\",\"isRequired\":false,\"description\":\"Search radius in km. Signed-out Facebook shows roughly 65 km whatever is asked; it is enforced exactly only with includeListingDetails (the listing page gives the coordinates).\",\"schema\":{\"type\":\"number\",\"minimum\":1,\"maximum\":500},\"example\":40},{\"name\":\"mustContainQuery\",\"in\":\"query\",\"isRequired\":false,\"description\":\"Keep only listings whose title contains every word of the query.\",\"schema\":{\"type\":\"boolean\",\"default\":false}},{\"name\":\"excludeKeywords\",\"in\":\"query\",\"isRequired\":false,\"description\":\"Comma-separated words: drop listings whose title (and, with details, description) contains any of them.\",\"schema\":{\"type\":\"string\",\"maxLength\":500},\"example\":\"broken, parts only\"},{\"name\":\"includeListingDetails\",\"in\":\"query\",\"isRequired\":false,\"description\":\"Add the listing page: full description, every photo, condition and attributes, exact coordinates and distance, vehicle and property data. Charged as listing-details per listing that gets them. Also accepted as includeDetails, details.\",\"schema\":{\"type\":\"boolean\",\"default\":false}},{\"name\":\"compact\",\"in\":\"query\",\"isRequired\":false,\"description\":\"Core fields only (id, title, price, place, photo, dates, details summary), sized for AI agents.\",\"schema\":{\"type\":\"boolean\",\"default\":false}},{\"name\":\"cursor\",\"in\":\"query\",\"isRequired\":false,\"description\":\"Continue a search: the previous response's meta.nextCursor, sent with the same query, location and filters.\",\"schema\":{\"type\":\"string\",\"maxLength\":6000}}]},{\"method\":\"POST\",\"path\":\"/search\",\"summary\":\"Search Facebook Marketplace listings (JSON body)\",\"parameters\":[],\"requestBody\":{\"isRequired\":true,\"schema\":{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"string\",\"maxLength\":120,\"description\":\"What to search for, as typed into Marketplace's search box (e.g. \\\"road bike\\\"). Optional when a category or a url is given.\"},\"location\":{\"type\":\"string\",\"maxLength\":120,\"description\":\"Where to search: a city (\\\"Austin, TX\\\", \\\"London, UK\\\"), a US postal code, a Marketplace location slug (\\\"nyc\\\") or \\\"lat,lng\\\". Required unless the url carries a location.\"},\"category\":{\"type\":\"string\",\"maxLength\":40,\"description\":\"A Marketplace category to search in (or to browse, without a query): vehicles, propertyrentals, propertyforsale, electronics, home, home-improvements, garden, apparel, family, toys, sports, hobbies, instruments, entertainment, office-supplies, pets, classifieds, free.\"},\"url\":{\"type\":\"string\",\"maxLength\":2000,\"description\":\"A facebook.com/marketplace search or category URL copied from the browser; its own query, location and filters are used (parameters you also send override them).\"},\"maxListings\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":50,\"default\":20,\"description\":\"How many listings to return (1-50). Use meta.nextCursor to read further.\"},\"minPrice\":{\"type\":\"number\",\"minimum\":0,\"description\":\"Lowest price, in the listing currency (whole units).\"},\"maxPrice\":{\"type\":\"number\",\"minimum\":0,\"description\":\"Highest price, in the listing currency (whole units). 0 = free items only.\"},\"condition\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"new\",\"used_like_new\",\"used_good\",\"used_fair\"]},\"maxItems\":4,\"description\":\"Item condition, one or more of new, used_like_new, used_good, used_fair (comma-separated in a query string).\"},\"sortBy\":{\"type\":\"string\",\"enum\":[\"best_match\",\"newest\",\"price_asc\",\"price_desc\",\"distance\"],\"default\":\"best_match\",\"description\":\"best_match (Facebook's order), newest, price_asc, price_desc or distance.\"},\"daysSinceListed\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":30,\"description\":\"Only listings posted in the last N days (1, 7 or 30 are Marketplace's own choices).\"},\"radiusKm\":{\"type\":\"number\",\"minimum\":1,\"maximum\":500,\"description\":\"Search radius in km. Signed-out Facebook shows roughly 65 km whatever is asked; it is enforced exactly only with includeListingDetails (the listing page gives the coordinates).\"},\"mustContainQuery\":{\"type\":\"boolean\",\"default\":false,\"description\":\"Keep only listings whose title contains every word of the query.\"},\"excludeKeywords\":{\"type\":\"string\",\"maxLength\":500,\"description\":\"Comma-separated words: drop listings whose title (and, with details, description) contains any of them.\"},\"includeListingDetails\":{\"type\":\"boolean\",\"default\":false,\"description\":\"Add the listing page: full description, every photo, condition and attributes, exact coordinates and distance, vehicle and property data. Charged as listing-details per listing that gets them.\"},\"compact\":{\"type\":\"boolean\",\"default\":false,\"description\":\"Core fields only (id, title, price, place, photo, dates, details summary), sized for AI agents.\"},\"cursor\":{\"type\":\"string\",\"maxLength\":6000,\"description\":\"Continue a search: the previous response's meta.nextCursor, sent with the same query, location and filters.\"}}}}},{\"method\":\"GET\",\"path\":\"/\",\"summary\":\"List the endpoints and the MCP tool\",\"parameters\":[]},{\"method\":\"POST\",\"path\":\"/mcp\",\"summary\":\"MCP (Streamable HTTP, stateless JSON-RPC): tools/list, tools/call search_listings\",\"parameters\":[],\"requestBody\":{\"isRequired\":true,\"schema\":{\"type\":\"object\"}}}]}\n```"
+    },
+    {
+      "type": "text",
+      "text": "This Actor is an MCP server. Its MCP tools cannot be listed or called in this configuration. To use them, create your own Apify MCP server configuration at https://mcp.apify.com and add it to your agent."
+    }
+  ],
+  "structuredContent": {
+    "actorInfo": {
+      "title": "Facebook Marketplace Search API - Real-Time Listings by City",
+      "url": "https://apify.com/topapi/facebook-marketplace-search-api",
+      "id": "oxoqoZnfRRk2sKjK5",
+      "fullName": "topapi/facebook-marketplace-search-api",
+      "pictureUrl": "https://images.apifyusercontent.com/sjyWmqOY396Hsvk2V2qaWcIEhIHN7CB0fkW3WT8zOMQ/rs:fill:76:76/cb:1/aHR0cHM6Ly9hcGlmeS1pbWFnZS11cGxvYWRzLXByb2QuczMudXMtZWFzdC0xLmFtYXpvbmF3cy5jb20vMG4yT3JRWEs0TU1hVE9rT3ItYWN0b3Itb3hvcW9abmZSUmsyc0tqSzUtekhHdUlJWWdXYi1mYWNlYm9vay1tYXJrZXRwbGFjZS1zZWFyY2gtYXBpLnBuZw.webp",
+      "developer": {
+        "username": "",
+        "isOfficialApify": false,
+        "url": ""
+      },
+      "description": "",
+      "categories": [],
+      "pricing": {
+        "model": "PAY_PER_EVENT",
+        "userTier": "FREE",
+        "events": [
+          {
+            "title": "Listing scraped",
+            "description": "Charged once per Facebook Marketplace listing returned after your filters (over HTTP: per listing in the response; in a batch run: per listing written to the dataset). A search that returns no listing is not charged. No start fee.",
+            "priceUsd": 0.0004
+          },
+          {
+            "title": "Listing details",
+            "description": "Charged once per returned listing that received details when 'Include listing details' is on: full description, every photo, condition and attributes, exact coordinates and distance, vehicle and property data.",
+            "priceUsd": 0.0008
+          }
+        ]
+      },
+      "stats": {
+        "totalUsers": 1,
+        "monthlyUsers": 0
+      },
+      "isDeprecated": false
+    },
+    "inputSchema": {
+      "title": "Facebook Marketplace Scraper",
+      "type": "object",
+      "schemaVersion": 1,
+      "properties": {
+        "searchQueries": {
+          "title": "🔎 Search keywords",
+          "description": "What to search for on Marketplace, one per line, e.g. \"bike\", \"iphone 15\", \"honda civic\". Leave empty to browse the categories below instead. Facebook's search is fuzzy: turn on 'Only listings that contain the keyword' for strict results.",
+          "type": "array",
+          "prefill": [
+            "bike"
+          ]
+        },
+        "location": {
+          "title": "📍 Location",
+          "description": "City, \"City, State\", postal code or \"lat,lng\", e.g. \"Austin, TX\", \"London, UK\", \"90210\", \"40.71,-74.00\". Several places: separate with ; (\"Austin, TX; Dallas, TX\"). Empty = New York, NY.",
+          "type": "string",
+          "prefill": "New York, NY"
+        },
+        "radiusKm": {
+          "title": "📏 Radius (km)",
+          "description": "Search radius around the location in km (Facebook's own filter; for visitors Facebook treats it as a hint, ~65 km). With 'Include listing details' on, listings farther than this are removed. Empty = Facebook's default.",
+          "type": "integer"
+        },
+        "categories": {
+          "title": "🗂️ Categories",
+          "description": "Marketplace categories. Without keywords, each category is browsed; with keywords, each keyword is searched inside each category. Leave empty for all categories.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "vehicles",
+              "propertyrentals",
+              "propertyforsale",
+              "electronics",
+              "home",
+              "home-improvements",
+              "garden",
+              "apparel",
+              "family",
+              "toys",
+              "sports",
+              "hobbies",
+              "instruments",
+              "entertainment",
+              "office-supplies",
+              "pets",
+              "classifieds",
+              "free"
+            ],
+            "enumTitles": [
+              "Vehicles",
+              "Property Rentals",
+              "Home Sales",
+              "Electronics",
+              "Home Goods",
+              "Home Improvement Supplies",
+              "Garden & Outdoor",
+              "Apparel",
+              "Family",
+              "Toys & Games",
+              "Sporting Goods",
+              "Hobbies",
+              "Musical Instruments",
+              "Entertainment",
+              "Office Supplies",
+              "Pet Supplies",
+              "Classifieds",
+              "Free Stuff"
+            ]
+          }
+        },
+        "listingUrls": {
+          "title": "🔗 Listing or search URLs",
+          "description": "Marketplace listing URLs or ids (e.g. https://www.facebook.com/marketplace/item/1720207995949881/ or 1720207995949881), or a Marketplace search/category URL copied from your browser, which keeps its own filters (e.g. https://www.facebook.com/marketplace/la/search?query=sofa&maxPrice=300).",
+          "type": "array"
+        },
+        "minPrice": {
+          "title": "💲 Minimum price",
+          "description": "Only listings priced at or above this amount, e.g. 50. Empty = no minimum.",
+          "type": "integer"
+        },
+        "maxPrice": {
+          "title": "💲 Maximum price",
+          "description": "Only listings priced at or below this amount, e.g. 500. 0 = free items only. Empty = no maximum.",
+          "type": "integer"
+        },
+        "condition": {
+          "title": "🏷️ Condition",
+          "description": "Only listings in these conditions. Leave empty for any condition.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "new",
+              "used_like_new",
+              "used_good",
+              "used_fair"
+            ],
+            "enumTitles": [
+              "New",
+              "Used - like new",
+              "Used - good",
+              "Used - fair"
+            ]
+          }
+        },
+        "sortBy": {
+          "title": "🔀 Sort by",
+          "description": "\"Newest first\" is the one for monitoring new listings (Facebook widens the area a little for it). \"Distance\" keeps results closest to the location.",
+          "type": "string",
+          "enum": [
+            "best_match",
+            "newest",
+            "price_asc",
+            "price_desc",
+            "distance"
+          ],
+          "default": "best_match"
+        },
+        "daysSinceListed": {
+          "title": "📅 Date listed",
+          "description": "Only listings posted within this window (Facebook's own filter; every row also carries listedAt). Pairs well with a daily schedule.",
+          "type": "string",
+          "enum": [
+            "1",
+            "7",
+            "30"
+          ],
+          "default": ""
+        },
+        "mustContainQuery": {
+          "title": "🎯 Only listings that contain the keyword",
+          "description": "Keep only listings whose title contains every word of the keyword (case-insensitive). Facebook also returns related items (\"bike\" finds bike racks and helmets); this makes results strict.",
+          "type": "boolean",
+          "default": false
+        },
+        "excludeKeywords": {
+          "title": "🚫 Exclude words",
+          "description": "Drop listings whose title (and description, when details are on) contains any of these words, comma-separated, e.g. \"parts, broken, wanted, rent\". Leave empty for no exclusions.",
+          "type": "string"
+        },
+        "includeListingDetails": {
+          "title": "📋 Include listing details",
+          "description": "Adds the full description, every photo, condition and attributes, exact coordinates and distance, postal code, shipping flag, vehicle data (year, make, model, mileage, transmission, fuel, colours, title status, owners) and property data (type, beds, baths, address, walk/transit scores).",
+          "type": "boolean",
+          "default": false
+        },
+        "monitorMode": {
+          "title": "🔁 Only new listings and price drops",
+          "description": "Remembers every listing per search (in the named store below) and returns only listings not delivered before, plus known listings whose price dropped (changeType PRICE_DROP with previousPrice and priceDelta). Pair with 'Newest first' and a schedule. A search that keeps finding new listings is checked on every run; one that finds a few an hour is checked about every 15 minutes, and a quiet one every 10 to 30 minutes, however often the run is scheduled.",
+          "type": "boolean",
+          "default": false
+        },
+        "monitorStoreName": {
+          "title": "🗄️ Monitor memory name",
+          "description": "Name of the key-value store that keeps what earlier runs delivered, e.g. \"bikes-austin\". Use one name per alert; change it to start over.",
+          "type": "string",
+          "default": "facebook-marketplace-monitor"
+        },
+        "maxResultsPerQuery": {
+          "title": "🔢 Max listings per search",
+          "description": "Cap per keyword x category x location. Facebook pages 24 listings per request and paged 734 for one search in testing. 0 = no cap (up to 5,000).",
+          "type": "integer",
+          "default": 100,
+          "prefill": 24
+        },
+        "maxItems": {
+          "title": "🧮 Max listings in total",
+          "description": "Cap for the whole run across all searches and listing URLs. 0 = no total cap.",
+          "type": "integer",
+          "default": 0
+        },
+        "compact": {
+          "title": "🗜️ Compact output",
+          "description": "Core fields only (title, price, location, photo, date, category, details, monitor fields) - small rows for AI agents, MCP and spreadsheets.",
+          "type": "boolean",
+          "default": false
+        },
+        "proxyConfiguration": {
+          "title": "🛡️ Proxy",
+          "description": "Facebook serves Marketplace to residential IPs and redirects datacenter IPs to its login page, so residential is the default. Any other choice falls back to residential automatically when Facebook walls it.",
+          "type": "object",
+          "default": {
+            "useApifyProxy": true,
+            "apifyProxyGroups": [
+              "RESIDENTIAL"
+            ],
+            "apifyProxyCountry": "US"
+          }
+        }
+      }
+    },
+    "serverInterface": {
+      "tenancy": "multi-tenant",
+      "baseUrl": "https://topapi--facebook-marketplace-search-api.apify.actor",
+      "operationCount": 4,
+      "operations": [
+        {
+          "method": "GET",
+          "path": "/search",
+          "summary": "Search Facebook Marketplace listings",
+          "parameters": [
+            {
+              "name": "query",
+              "in": "query",
+              "isRequired": false,
+              "description": "What to search for, as typed into Marketplace's search box (e.g. \"road bike\"). Optional when a category or a url is given. Also accepted as q, keyword, searchQuery, search, term.",
+              "schema": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "example": "road bike"
+            },
+            {
+              "name": "location",
+              "in": "query",
+              "isRequired": false,
+              "description": "Where to search: a city (\"Austin, TX\", \"London, UK\"), a US postal code, a Marketplace location slug (\"nyc\") or \"lat,lng\". Required unless the url carries a location. Also accepted as city, place, near, where.",
+              "schema": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "example": "Austin, TX"
+            },
+            {
+              "name": "category",
+              "in": "query",
+              "isRequired": false,
+              "description": "A Marketplace category to search in (or to browse, without a query): vehicles, propertyrentals, propertyforsale, electronics, home, home-improvements, garden, apparel, family, toys, sports, hobbies, instruments, entertainment, office-supplies, pets, classifieds, free.",
+              "schema": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "example": "vehicles"
+            },
+            {
+              "name": "url",
+              "in": "query",
+              "isRequired": false,
+              "description": "A facebook.com/marketplace search or category URL copied from the browser; its own query, location and filters are used (parameters you also send override them). Also accepted as searchUrl, startUrl, marketplaceUrl.",
+              "schema": {
+                "type": "string",
+                "maxLength": 2000
+              }
+            },
+            {
+              "name": "maxListings",
+              "in": "query",
+              "isRequired": false,
+              "description": "How many listings to return (1-50). Use meta.nextCursor to read further. Also accepted as limit, maxItems, maxResults, count.",
+              "schema": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 50,
+                "default": 20
+              },
+              "example": 20
+            },
+            {
+              "name": "minPrice",
+              "in": "query",
+              "isRequired": false,
+              "description": "Lowest price, in the listing currency (whole units).",
+              "schema": {
+                "type": "number",
+                "minimum": 0
+              },
+              "example": 100
+            },
+            {
+              "name": "maxPrice",
+              "in": "query",
+              "isRequired": false,
+              "description": "Highest price, in the listing currency (whole units). 0 = free items only.",
+              "schema": {
+                "type": "number",
+                "minimum": 0
+              },
+              "example": 800
+            },
+            {
+              "name": "condition",
+              "in": "query",
+              "isRequired": false,
+              "description": "Item condition, one or more of new, used_like_new, used_good, used_fair (comma-separated in a query string).",
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "new",
+                    "used_like_new",
+                    "used_good",
+                    "used_fair"
+                  ]
+                },
+                "maxItems": 4
+              },
+              "example": "used_like_new,used_good"
+            },
+            {
+              "name": "sortBy",
+              "in": "query",
+              "isRequired": false,
+              "description": "best_match (Facebook's order), newest, price_asc, price_desc or distance.",
+              "schema": {
+                "type": "string",
+                "enum": [
+                  "best_match",
+                  "newest",
+                  "price_asc",
+                  "price_desc",
+                  "distance"
+                ],
+                "default": "best_match"
+              }
+            },
+            {
+              "name": "daysSinceListed",
+              "in": "query",
+              "isRequired": false,
+              "description": "Only listings posted in the last N days (1, 7 or 30 are Marketplace's own choices).",
+              "schema": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 30
+              },
+              "example": 7
+            },
+            {
+              "name": "radiusKm",
+              "in": "query",
+              "isRequired": false,
+              "description": "Search radius in km. Signed-out Facebook shows roughly 65 km whatever is asked; it is enforced exactly only with includeListingDetails (the listing page gives the coordinates).",
+              "schema": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 500
+              },
+              "example": 40
+            },
+            {
+              "name": "mustContainQuery",
+              "in": "query",
+              "isRequired": false,
+              "description": "Keep only listings whose title contains every word of the query.",
+              "schema": {
+                "type": "boolean",
+                "default": false
+              }
+            },
+            {
+              "name": "excludeKeywords",
+              "in": "query",
+              "isRequired": false,
+              "description": "Comma-separated words: drop listings whose title (and, with details, description) contains any of them.",
+              "schema": {
+                "type": "string",
+                "maxLength": 500
+              },
+              "example": "broken, parts only"
+            },
+            {
+              "name": "includeListingDetails",
+              "in": "query",
+              "isRequired": false,
+              "description": "Add the listing page: full description, every photo, condition and attributes, exact coordinates and distance, vehicle and property data. Charged as listing-details per listing that gets them. Also accepted as includeDetails, details.",
+              "schema": {
+                "type": "boolean",
+                "default": false
+              }
+            },
+            {
+              "name": "compact",
+              "in": "query",
+              "isRequired": false,
+              "description": "Core fields only (id, title, price, place, photo, dates, details summary), sized for AI agents.",
+              "schema": {
+                "type": "boolean",
+                "default": false
+              }
+            },
+            {
+              "name": "cursor",
+              "in": "query",
+              "isRequired": false,
+              "description": "Continue a search: the previous response's meta.nextCursor, sent with the same query, location and filters.",
+              "schema": {
+                "type": "string",
+                "maxLength": 6000
+              }
+            }
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/search",
+          "summary": "Search Facebook Marketplace listings (JSON body)",
+          "parameters": [],
+          "requestBody": {
+            "isRequired": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "type": "string",
+                  "maxLength": 120,
+                  "description": "What to search for, as typed into Marketplace's search box (e.g. \"road bike\"). Optional when a category or a url is given."
+                },
+                "location": {
+                  "type": "string",
+                  "maxLength": 120,
+                  "description": "Where to search: a city (\"Austin, TX\", \"London, UK\"), a US postal code, a Marketplace location slug (\"nyc\") or \"lat,lng\". Required unless the url carries a location."
+                },
+                "category": {
+                  "type": "string",
+                  "maxLength": 40,
+                  "description": "A Marketplace category to search in (or to browse, without a query): vehicles, propertyrentals, propertyforsale, electronics, home, home-improvements, garden, apparel, family, toys, sports, hobbies, instruments, entertainment, office-supplies, pets, classifieds, free."
+                },
+                "url": {
+                  "type": "string",
+                  "maxLength": 2000,
+                  "description": "A facebook.com/marketplace search or category URL copied from the browser; its own query, location and filters are used (parameters you also send override them)."
+                },
+                "maxListings": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 50,
+                  "default": 20,
+                  "description": "How many listings to return (1-50). Use meta.nextCursor to read further."
+                },
+                "minPrice": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Lowest price, in the listing currency (whole units)."
+                },
+                "maxPrice": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Highest price, in the listing currency (whole units). 0 = free items only."
+                },
+                "condition": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "new",
+                      "used_like_new",
+                      "used_good",
+                      "used_fair"
+                    ]
+                  },
+                  "maxItems": 4,
+                  "description": "Item condition, one or more of new, used_like_new, used_good, used_fair (comma-separated in a query string)."
+                },
+                "sortBy": {
+                  "type": "string",
+                  "enum": [
+                    "best_match",
+                    "newest",
+                    "price_asc",
+                    "price_desc",
+                    "distance"
+                  ],
+                  "default": "best_match",
+                  "description": "best_match (Facebook's order), newest, price_asc, price_desc or distance."
+                },
+                "daysSinceListed": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 30,
+                  "description": "Only listings posted in the last N days (1, 7 or 30 are Marketplace's own choices)."
+                },
+                "radiusKm": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 500,
+                  "description": "Search radius in km. Signed-out Facebook shows roughly 65 km whatever is asked; it is enforced exactly only with includeListingDetails (the listing page gives the coordinates)."
+                },
+                "mustContainQuery": {
+                  "type": "boolean",
+                  "default": false,
+                  "description": "Keep only listings whose title contains every word of the query."
+                },
+                "excludeKeywords": {
+                  "type": "string",
+                  "maxLength": 500,
+                  "description": "Comma-separated words: drop listings whose title (and, with details, description) contains any of them."
+                },
+                "includeListingDetails": {
+                  "type": "boolean",
+                  "default": false,
+                  "description": "Add the listing page: full description, every photo, condition and attributes, exact coordinates and distance, vehicle and property data. Charged as listing-details per listing that gets them."
+                },
+                "compact": {
+                  "type": "boolean",
+                  "default": false,
+                  "description": "Core fields only (id, title, price, place, photo, dates, details summary), sized for AI agents."
+                },
+                "cursor": {
+                  "type": "string",
+                  "maxLength": 6000,
+                  "description": "Continue a search: the previous response's meta.nextCursor, sent with the same query, location and filters."
+                }
+              }
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/",
+          "summary": "List the endpoints and the MCP tool",
+          "parameters": []
+        },
+        {
+          "method": "POST",
+          "path": "/mcp",
+          "summary": "MCP (Streamable HTTP, stateless JSON-RPC): tools/list, tools/call search_listings",
+          "parameters": [],
+          "requestBody": {
+            "isRequired": true,
+            "schema": {
+              "type": "object"
+            }
+          }
+        }
+      ]
+    },
+    "nextStep": "This Actor is an MCP server. Its MCP tools cannot be listed or called in this configuration. To use them, create your own Apify MCP server configuration at https://mcp.apify.com and add it to your agent."
+  },
+  "isError": false
+}

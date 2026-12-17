@@ -1,0 +1,62 @@
+{
+  "date": "2026-12-03",
+  "scope": "Exploratory Facebook Marketplace MCP competitor audit from one local machine; read-only, no Facebook login, no proxies configured, no paid search runs.",
+  "queries": [
+    "herman miller aeron",
+    "standing desk",
+    "stroller"
+  ],
+  "methodology": {
+    "secondhand": "Unmodified source built locally, actual MCP stdio initialize, tools/list and tools/call. Seven distinct network-backed search calls plus one immediate cache repeat. Requested limit 20, city San Francisco CA, radius 2/10 miles for all queries and 25 miles for Aeron.",
+    "maxai": "Unmodified source built locally, actual MCP stdio calls for the same three queries and city. Radius is not exposed; source hardcodes 16 km.",
+    "address": "US Census onelineaddress Public_AR_Current matched the user-supplied address. Exact coordinates and raw results are local only. The checked-in example uses Civic Center. Distances use haversine, Earth radius 3958.8 miles.",
+    "details": "All 14 listings from the first Aeron result fetched through the unmodified Secondhand Facebook adapter. Three listings concurrent, two upstream requests per listing. This is an adapter audit, not a second MCP benchmark.",
+    "hosted": "Initialized live anonymous Apify MCP and called fetch-actor-details for four actors. Verified actual schemas and public statistics; did not execute listing searches because authenticated access was unavailable.",
+    "browser": "Logged-out local Codex browser searched sanfrancisco for herman miller aeron with radius=2 (km). Visible cards included Oakland, Berkeley, San Jose, San Leandro and Castro Valley; location dialog displayed a 1-mile radius.",
+    "timing": "performance.now around client.callTool, excluding startup/build/install and agent reasoning. Adapter details timed separately. Vendor latency figures are not our measurements. No production percentiles or cross-provider controlled performance ranking."
+  },
+  "findings": {
+    "secondhand_commit": "d94d4a90839020c132ea570f1f7c5969bed7ee2c",
+    "maxai_commit": "8808be39731d8f24472f541aecf0317d4304dfcf",
+    "secondhand_noncache_search_seconds": [
+      2.2651,
+      1.7002,
+      1.9913,
+      2.0169,
+      2.0582,
+      2.6903,
+      1.5018
+    ],
+    "secondhand_noncache_median_seconds": 2.0169126670000006,
+    "secondhand_city_center_distance_from_origin_miles": 2.9268325385483545,
+    "aeron_map_points_within_two_miles_of_origin": 1,
+    "aeron_map_points_outside_two_miles_of_origin": 13,
+    "aeron_map_points_outside_two_miles_of_provider_center": 5,
+    "detail_batch_seconds": 7.239116458,
+    "limitations": [
+      "Published listing coordinates are approximate. These measurements do not establish exact pickup-address accuracy.",
+      "Only one city, three product queries and one session. No recall denominator or measured production p95.",
+      "Local Secondhand build tested; its hosted cloud service was not tested.",
+      "Paid hosted searches and authenticated Chrome-cookie MCP were not run.",
+      "Query order fixed; some providers overlapped in wall time. Search caches, upstream variation and network conditions are confounders.",
+      "City-center lookup and radius leakage are separate failures; an SF city name is not the supplied address."
+    ]
+  },
+  "sources": [
+    "https://github.com/jlsookiki/secondhand-mcp/tree/d94d4a90839020c132ea570f1f7c5969bed7ee2c",
+    "https://secondhandmcp.com/",
+    "https://github.com/maxaiassistant77/facebook-marketplace-mcp/tree/8808be39731d8f24472f541aecf0317d4304dfcf",
+    "https://github.com/jdcodes1/facebook-marketplace-mcp/tree/30fd6d15d1933ecd4bd351729fcdd17a82dae2b9",
+    "https://apify.com/memo23/facebook-marketplace-scraper-ppe",
+    "https://apify.com/curious_coder/facebook-marketplace",
+    "https://apify.com/apify/facebook-marketplace-scraper",
+    "https://fetchdata.me/a/facebook-marketplace-search-api/",
+    "https://api.apify.com/v2/acts/topapi~facebook-marketplace-search-api",
+    "https://fetchlayer.dev/documentation/facebook-marketplace",
+    "https://fetchlayer.dev/documentation/integrations/mcp",
+    "https://github.com/brightdata/brightdata-mcp",
+    "https://reduck.ai/use-cases/facebook-marketplace-mcp",
+    "https://docs.apify.com/mcp"
+  ],
+  "reproduction": "Temporary clones and executed harnesses retained under /tmp/marketplace-mcp-audit. benchmark.mjs uses MCP SDK client from Secondhand and accepts secondhand or maxai. detail-audit.mjs verifies first-run Aeron points. apify-inspect.mjs reads public schemas only."
+}

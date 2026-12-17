@@ -1,0 +1,62 @@
+[
+  {
+    "repository": "https://github.com/jlsookiki/secondhand-mcp",
+    "commit": "d94d4a90839020c132ea570f1f7c5969bed7ee2c",
+    "path": "src/marketplaces/facebook/transport.ts",
+    "source_url": "https://github.com/jlsookiki/secondhand-mcp/blob/d94d4a90839020c132ea570f1f7c5969bed7ee2c/src/marketplaces/facebook/transport.ts",
+    "observed_code": [
+      {
+        "line": 33,
+        "text": "const proxyAgent = process.env.SMARTPROXY_URL"
+      },
+      {
+        "line": 34,
+        "text": "? new ProxyAgent(process.env.SMARTPROXY_URL)"
+      },
+      {
+        "line": 94,
+        "text": "dispatcher: proxyAgent,"
+      },
+      {
+        "line": 126,
+        "text": "dispatcher: proxyAgent,"
+      }
+    ]
+  },
+  {
+    "repository": "https://github.com/jlsookiki/secondhand-mcp",
+    "commit": "d94d4a90839020c132ea570f1f7c5969bed7ee2c",
+    "path": "src/marketplaces/facebook/index.ts",
+    "source_url": "https://github.com/jlsookiki/secondhand-mcp/blob/d94d4a90839020c132ea570f1f7c5969bed7ee2c/src/marketplaces/facebook/index.ts",
+    "observed_code": [
+      {
+        "line": 35,
+        "text": "const SEARCH_CACHE_TTL_MS = 90_000;"
+      },
+      {
+        "line": 134,
+        "text": "const html = await fetchSearchPage(searchPageUrl(pageId, query, prices, radiusMiles));"
+      }
+    ]
+  },
+  {
+    "repository": "https://github.com/maxaiassistant77/facebook-marketplace-mcp",
+    "commit": "8808be39731d8f24472f541aecf0317d4304dfcf",
+    "path": "src/marketplaces/facebook.ts",
+    "source_url": "https://github.com/maxaiassistant77/facebook-marketplace-mcp/blob/8808be39731d8f24472f541aecf0317d4304dfcf/src/marketplaces/facebook.ts",
+    "observed_code": [
+      {
+        "line": 33,
+        "text": "const proxyAgent = process.env.SMARTPROXY_URL"
+      },
+      {
+        "line": 34,
+        "text": "? new ProxyAgent(process.env.SMARTPROXY_URL)"
+      },
+      {
+        "line": 314,
+        "text": "dispatcher: proxyAgent,"
+      }
+    ]
+  }
+]
