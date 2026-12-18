@@ -69,6 +69,7 @@ func TestLocationProbe(t *testing.T) {
 	if mode != "1" && mode != "compare" {
 		t.Skip("opt-in live location check")
 	}
+	startLiveProbe(t)
 	f := NewFacebook(DefaultFacebookConfig(), quietLogger())
 	tr := http.DefaultTransport.(*http.Transport).Clone()
 	defer tr.CloseIdleConnections()
@@ -83,7 +84,7 @@ func TestLocationProbe(t *testing.T) {
 	}
 	probe := &locationProbe{base: tr, t: t}
 	f.client.Transport = probe
-	ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
 	page, err := f.SearchPage(ctx, SearchInput{Query: "desk", Radius: 5}, Origin{Point: Point{37.7793, -122.419}, Source: "coordinates"})
 	if err != nil {
@@ -103,6 +104,7 @@ func TestLocationProbe(t *testing.T) {
 	}
 	t.Logf("feed_count=%d feed_points=%d eligible_missing_points=%d", len(page.Listings), known, len(ids))
 	for _, id := range ids[:min(2, len(ids))] {
+		time.Sleep(probeGap)
 		before := total.Load()
 		l, err := f.Core(ctx, id)
 		if err != nil {
@@ -141,10 +143,14 @@ func TestLocationProbe(t *testing.T) {
 			t.Logf("full_socket_bytes=%d", total.Load()-before)
 			// Compare the same listing using a fresh request body, without
 			// populating a cache or serving partial data to a caller.
+			time.Sleep(probeGap)
 			if err := f.wait(ctx); err != nil {
 				t.Fatal(err)
 			}
 			req := probe.last.Clone(ctx)
+			// Keep both sides of this historical gzip comparison on gzip.
+			// Let net/http negotiate and transparently decode the second read.
+			req.Header.Del("Accept-Encoding")
 			req.Body, err = req.GetBody()
 			if err != nil {
 				t.Fatal(err)

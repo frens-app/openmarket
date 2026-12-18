@@ -1,0 +1,20 @@
+=== RUN   TestAuditFeeds
+    competitor_replay_test.go:55: feed=replay c2c=15 b2c=0
+    competitor_replay_test.go:81: feed=replay rows=15 more=true points=0 descriptions=0 city=15 keyword_pass=15 error=<nil>
+    competitor_replay_test.go:55: feed=withheld c2c=15 b2c=0
+    competitor_replay_test.go:60: provider error=upstream_incomplete_results: Facebook reported matches but returned an empty page. The number of available listings is unknown.
+--- PASS: TestAuditFeeds (0.00s)
+=== RUN   TestAuditRadius
+    competitor_replay_test.go:231: order=source center=competitor_city limit=3 scanned=7 details=7 outside=4 kept=3 identical=true
+    competitor_replay_test.go:231: order=source center=competitor_city limit=10 scanned=14 details=14 outside=5 kept=9 identical=true
+    competitor_replay_test.go:231: order=source center=requested_point limit=3 scanned=14 details=14 outside=13 kept=1 identical=true
+    competitor_replay_test.go:231: order=source center=requested_point limit=10 scanned=14 details=14 outside=13 kept=1 identical=true
+    competitor_replay_test.go:231: order=city_first center=competitor_city limit=3 scanned=3 details=3 outside=0 kept=3 identical=true
+    competitor_replay_test.go:231: order=city_first center=competitor_city limit=10 scanned=14 details=14 outside=5 kept=9 identical=true
+    competitor_replay_test.go:231: order=city_first center=requested_point limit=3 scanned=14 details=14 outside=13 kept=1 identical=true
+    competitor_replay_test.go:231: order=city_first center=requested_point limit=10 scanned=14 details=14 outside=13 kept=1 identical=true
+    competitor_replay_test.go:231: order=provider_city center=competitor_city limit=3 scanned=3 details=3 outside=0 kept=3 identical=true
+    competitor_replay_test.go:231: order=provider_city center=competitor_city limit=10 scanned=14 details=14 outside=5 kept=9 identical=true
+--- PASS: TestAuditRadius (0.01s)
+PASS
+ok  	frens.lol/openmarket/mcp/internal/marketplace	0.343s

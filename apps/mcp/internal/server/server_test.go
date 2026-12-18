@@ -22,7 +22,10 @@ func (fixtureProvider) Search(_ context.Context, in marketplace.SearchInput) (ma
 	}
 	return marketplace.SearchResult{Listings: []marketplace.Listing{}, Warnings: []string{}, Origin: marketplace.Origin{Point: marketplace.Point{Latitude: 1, Longitude: 2}, Source: "coordinates"}, RadiusKM: in.RadiusKM(), ObservedAt: time.Now()}, nil
 }
-func (fixtureProvider) GetListing(context.Context, string) (marketplace.Listing, error) {
+func (fixtureProvider) GetListing(_ context.Context, id string) (marketplace.Listing, error) {
+	if id == "456" {
+		return marketplace.Listing{ID: id, Title: "Desk", ObservedAt: time.Now(), PhotoWarning: &marketplace.PhotoWarning{Code: "upstream_throttled", RetryAfterSeconds: 120}}, nil
+	}
 	return marketplace.Listing{}, &marketplace.SourceError{Code: "upstream_throttled", RetryAfterSeconds: 60}
 }
 
@@ -94,5 +97,14 @@ func TestMCPHTTP(t *testing.T) {
 	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "get_listing", Arguments: map[string]any{"listing_id": "123"}})
 	if err != nil || !result.IsError {
 		t.Fatalf("upstream failure became success: %v %+v", err, result)
+	}
+	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "get_listing", Arguments: map[string]any{"listing_id": "456"}})
+	if err != nil || result.IsError {
+		t.Fatalf("partial response: %v %+v", err, result)
+	}
+	raw, err := json.Marshal(result.StructuredContent)
+	var detail DetailOutput
+	if err != nil || json.Unmarshal(raw, &detail) != nil || detail.Listing.Title != "Desk" || detail.Listing.PhotoWarning == nil || detail.Listing.PhotoWarning.RetryAfterSeconds != 120 {
+		t.Fatalf("missing partial detail or photo warning: %s", raw)
 	}
 }

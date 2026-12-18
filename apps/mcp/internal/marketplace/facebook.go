@@ -2,6 +2,7 @@ package marketplace
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"errors"
@@ -16,6 +17,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/andybalholm/brotli"
 )
 
 type object = map[string]any
@@ -135,6 +138,10 @@ func (f *Facebook) graph(ctx context.Context, operation, document string, variab
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
+	if operation == "MarketplacePDPContainerQuery" {
+		// Explicit negotiation disables net/http's automatic gzip decoding.
+		req.Header.Set("Accept-Encoding", "br, gzip")
+	}
 	req.Header.Set("Accept-Language", "en-US,en;q=0.9")
 	req.Header.Set("User-Agent", "OpenMarket/0.0.1 (iOS)")
 	resp, err := f.client.Do(req)
@@ -161,18 +168,42 @@ func (f *Facebook) graph(ctx context.Context, operation, document string, variab
 	if resp.StatusCode != 200 {
 		return nil, &SourceError{"upstream_unavailable", 10}
 	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, 5_000_001))
+	data, err := readGraphBody(resp)
 	if err != nil {
-		return nil, &SourceError{"upstream_unavailable", 10}
-	}
-	if len(data) > 5_000_000 {
-		return nil, &SourceError{"upstream_invalid_response", 0}
+		return nil, err
 	}
 	root, err = decodeGraph(data)
 	if ErrorCode(err) == "upstream_throttled" {
 		return nil, f.block("upstream_throttled", 60)
 	}
 	return root, err
+}
+
+func readGraphBody(resp *http.Response) ([]byte, error) {
+	var body io.Reader = resp.Body
+	switch strings.ToLower(strings.TrimSpace(resp.Header.Get("Content-Encoding"))) {
+	case "", "identity":
+	case "br":
+		body = brotli.NewReader(body)
+	case "gzip":
+		z, err := gzip.NewReader(body)
+		if err != nil {
+			return nil, &SourceError{"upstream_invalid_response", 0}
+		}
+		defer z.Close()
+		body = z
+	default:
+		return nil, &SourceError{"upstream_invalid_response", 0}
+	}
+	// Limit decoded bytes even for highly compressible responses.
+	data, err := io.ReadAll(io.LimitReader(body, 5_000_001))
+	if err != nil {
+		return nil, &SourceError{"upstream_unavailable", 10}
+	}
+	if len(data) > 5_000_000 {
+		return nil, &SourceError{"upstream_invalid_response", 0}
+	}
+	return data, nil
 }
 
 func decodeGraph(data []byte) (object, error) {
@@ -302,12 +333,7 @@ func validID(id string) bool {
 func (f *Facebook) Resolve(ctx context.Context, location string) (Origin, error) {
 	return f.places.get(ctx, strings.ToLower(location), func(ctx context.Context) (Origin, error) {
 		// Facebook's place lookup expects full state names, not US abbreviations.
-		parts := strings.Split(location, ",")
-		if len(parts) > 1 {
-			if full := usStates[strings.ToUpper(strings.TrimSpace(parts[1]))]; full != "" {
-				parts[1] = " " + full
-			}
-		}
+		parts := cityParts(location)
 		root, err := f.graph(ctx, "MarketplaceCometLocationSearchQuery", f.config.LocationDocumentID, object{"params": object{"caller": "MARKETPLACE", "page_category": []string{"CITY", "SUBCITY", "NEIGHBORHOOD", "POSTAL_CODE"}, "query": strings.Join(parts, ",")}})
 		if err != nil {
 			return Origin{}, err
@@ -341,6 +367,16 @@ func (f *Facebook) Resolve(ctx context.Context, location string) (Origin, error)
 		}
 		return Origin{}, fmt.Errorf("location_not_found: no exact city match; source city candidates=%q. Use a city with full state/country, or explicit latitude and longitude", candidates)
 	})
+}
+
+func cityParts(location string) []string {
+	parts := strings.Split(location, ",")
+	if len(parts) > 1 {
+		if full := usStates[strings.ToUpper(strings.TrimSpace(parts[1]))]; full != "" {
+			parts[1] = " " + full
+		}
+	}
+	return parts
 }
 
 // Fail closed when Facebook substitutes a similarly named city or ignores a
@@ -424,6 +460,11 @@ func (f *Facebook) SearchPage(ctx context.Context, input SearchInput, origin Ori
 	if !ok {
 		return candidatePage{}, &SourceError{"upstream_invalid_response", 0}
 	}
+	// Only compare the cursor to the raw page. Local filters can legitimately
+	// remove every listing from a populated response.
+	if len(edges) == 0 && cursorReportsMatches(text(get(feed, "page_info", "end_cursor"))) {
+		return candidatePage{}, &SourceError{"upstream_incomplete_results", 0}
+	}
 	page := candidatePage{More: more}
 	seen := map[string]bool{}
 	for _, edge := range edges {
@@ -448,19 +489,48 @@ func (f *Facebook) SearchPage(ctx context.Context, input SearchInput, origin Ori
 	return page, nil
 }
 
+// The cursor is undocumented. Ignore unfamiliar formats and count only
+// positive integer values in the known consumer and business blocks.
+func cursorReportsMatches(cursor string) bool {
+	var blocks map[string]json.RawMessage
+	if json.Unmarshal([]byte(cursor), &blocks) != nil {
+		return false
+	}
+	for _, key := range []string{"c2c", "b2c"} {
+		var fields map[string]json.RawMessage
+		var count int64
+		if json.Unmarshal(blocks[key], &fields) == nil && json.Unmarshal(fields["it"], &count) == nil && count > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func soldTitle(title string) bool {
+	s := strings.ToUpper(strings.TrimSpace(title))
+	return s == "SOLD" || strings.HasPrefix(s, "[SOLD]") || strings.HasPrefix(s, "SOLD -")
+}
+
 func parseListing(o object) (Listing, error) {
 	id, title := text(o["id"]), text(o["marketplace_listing_title"])
 	if !validID(id) || title == "" {
 		return Listing{}, &SourceError{"upstream_invalid_response", 0}
 	}
 	l := Listing{ID: id, URL: "https://www.facebook.com/marketplace/item/" + id + "/", Title: title, Price: text(get(o, "listing_price", "formatted_amount")), PriceAmount: number(get(o, "listing_price", "amount")), Currency: text(get(o, "listing_price", "currency")), City: text(get(o, "location_text", "text")), Description: text(get(o, "redacted_description", "text")), Availability: "unknown", ObservedAt: time.Now().UTC()}
+	if l.Description != "" {
+		t := l.ObservedAt
+		l.DescriptionObservedAt = &t
+	}
 	if l.City == "" {
 		l.City = text(get(o, "location", "reverse_geocode", "city_page", "display_name"))
+	}
+	if l.City == "" {
+		l.City = text(get(o, "location", "reverse_geocode", "city"))
 	}
 	if o["is_sold"] == false || o["is_live"] == true {
 		l.Availability = "available"
 	}
-	if o["is_sold"] == true {
+	if o["is_sold"] == true || soldTitle(title) {
 		l.Availability = "sold"
 	} else if o["is_pending"] == true {
 		l.Availability = "pending"

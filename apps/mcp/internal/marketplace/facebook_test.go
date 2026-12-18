@@ -166,6 +166,7 @@ func TestLiveFacebook(t *testing.T) {
 	if os.Getenv("MCP_LIVE_TEST") != "1" {
 		t.Skip("opt-in signed-out network check")
 	}
+	startLiveProbe(t)
 	config := DefaultFacebookConfig()
 	var err error
 	config.ProxyURL, err = ParseProxyURL(os.Getenv("FACEBOOK_PROXY_URL"))

@@ -1,5 +1,51 @@
 # Openmarket MCP private alpha
 
+## December 18, 2026 — HTTP/2 receive window tests
+
+[Bandwidth findings and reproducible local replay](BANDWIDTH.md) cover two
+direct comparisons, two incomplete proxy runs and 40 local test pairs.
+An 8 KiB receive window plus closing early saved 86.6% on one direct
+detail. Tests also demonstrate missed errors and location corrections.
+This remains a test-only experiment.
+
+## December 18, 2026 — description and location bandwidth experiment
+
+Local direct tests only. No Railway deployment or proxy bill was involved.
+The signed-out San Francisco desk feed returned 15 listings, zero descriptions
+and zero coordinate pairs. One complete response for a single detail contained
+16,119 bytes of GraphQL data and 430,643 bytes of extensions before compression.
+Most of the extensions were web resources and module metadata.
+
+Three reads of the same item returned identical IDs, descriptions and points.
+Sizes are from sequential requests on a warm connection. Socket counts include
+both directions and TLS. Each encoding was sampled once.
+
+| Compression | Response body bytes | Socket bytes |
+| --- | ---: | ---: |
+| gzip | 112,633 | 119,926 |
+| Brotli | 99,442 | 106,275 |
+| Zstandard | 102,195 | 109,539 |
+
+Brotli saved 11.4% at the socket in this comparison. In a separate gzip
+comparison, omitting optional web and timing form fields increased the body
+from 112,791 to 183,568 bytes. The branch keeps the original form fields.
+
+The updated provider returned two results for `desk` within 50 km of San
+Francisco Civic Center in 2,978 ms. Both had descriptions and validated
+approximate points. It made one search and two Brotli detail requests.
+The immediate repeat took under 1 ms and made no new requests. This small
+sample does not establish average savings, accuracy or production latency.
+
+### Batch access
+
+The [previous two-ID test](../../tools/probe/mcp-reliability/2026-12-03/README.md)
+was rejected. We did not replay rejected requests. No usable signed-out
+multi-item operation was verified. [Graph API batching](https://developers.facebook.com/docs/graph-api/batch-requests/)
+combines supported Graph API calls. [Marketplace partner batches](https://developers.facebook.com/docs/marketplace/partnerships/itemAPI)
+manage a partner's own catalog. [Content Library Marketplace search](https://developers.facebook.com/documentation/meta-content-library/content-library-api/guides/fb-marketplace)
+offers field selection under [research access conditions](https://developers.facebook.com/documentation/meta-content-library/get-access).
+None documents anonymous batch lookup of public Marketplace item IDs for this service.
+
 ## December 17, 2026 — local location and filtering tests
 
 These are branch tests. The Railway measurements below predate this change.

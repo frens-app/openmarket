@@ -87,23 +87,30 @@ func (s SearchInput) RadiusKM() float64 {
 	return s.Radius
 }
 
+type PhotoWarning struct {
+	Code              string `json:"code"`
+	RetryAfterSeconds int    `json:"retry_after_seconds,omitempty"`
+}
+
 type Listing struct {
-	ID                 string     `json:"id"`
-	URL                string     `json:"url"`
-	Title              string     `json:"title"`
-	Price              string     `json:"price,omitempty"`
-	PriceAmount        *float64   `json:"price_amount,omitempty"`
-	Currency           string     `json:"currency,omitempty"`
-	City               string     `json:"city,omitempty"`
-	Location           *Point     `json:"approximate_location,omitempty"`
-	LocationObservedAt *time.Time `json:"location_observed_at,omitempty"`
-	DistanceKM         *float64   `json:"distance_km,omitempty"`
-	Description        string     `json:"description,omitempty"`
-	Condition          string     `json:"condition,omitempty"`
-	Photos             []string   `json:"photos,omitempty"`
-	Availability       string     `json:"availability"`
-	DeliveryTypes      []string   `json:"delivery_types,omitempty"`
-	ObservedAt         time.Time  `json:"observed_at"`
+	ID                    string        `json:"id"`
+	URL                   string        `json:"url"`
+	Title                 string        `json:"title"`
+	Price                 string        `json:"price,omitempty"`
+	PriceAmount           *float64      `json:"price_amount,omitempty"`
+	Currency              string        `json:"currency,omitempty"`
+	City                  string        `json:"city,omitempty"`
+	Location              *Point        `json:"approximate_location,omitempty"`
+	LocationObservedAt    *time.Time    `json:"location_observed_at,omitempty"`
+	DistanceKM            *float64      `json:"distance_km,omitempty"`
+	Description           string        `json:"description,omitempty"`
+	DescriptionObservedAt *time.Time    `json:"description_observed_at,omitempty"`
+	Condition             string        `json:"condition,omitempty"`
+	Photos                []string      `json:"photos,omitempty"`
+	PhotoWarning          *PhotoWarning `json:"photo_warning,omitempty" jsonschema:"Gallery lookup failed. Any photos are from the listing preview."`
+	Availability          string        `json:"availability"`
+	DeliveryTypes         []string      `json:"delivery_types,omitempty"`
+	ObservedAt            time.Time     `json:"observed_at"`
 }
 
 type SearchResult struct {
@@ -129,6 +136,9 @@ type SourceError struct {
 }
 
 func (e *SourceError) Error() string {
+	if e.Code == "upstream_incomplete_results" {
+		return e.Code + ": Facebook reported matches but returned an empty page. The number of available listings is unknown."
+	}
 	return fmt.Sprintf("%s: Facebook did not supply a usable result; retry_after_seconds=%d. This does not mean there are no matching listings.", e.Code, e.RetryAfterSeconds)
 }
 

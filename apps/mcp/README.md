@@ -84,13 +84,21 @@ at exactly 3.218688 km. We request local pickup candidates and check feed
 data before spending a detail request. We skip sold, pending, hidden and
 inactive listings, prices outside inclusive bounds (including missing prices
 when a bound is set), and explicit shipping-only offers. A listing with
-unknown delivery options stays eligible.
+unknown delivery options stays eligible. A title equal to `SOLD` or starting
+with `[SOLD]` or `SOLD -` counts as sold regardless of case, even if the
+feed still marks the listing as live. Phrases like “sold separately” stay eligible.
 
 We look for at least one product keyword in the feed title or description
 after ignoring common filler words. This accepts partial matches and a few
 common synonyms. It can miss alternate names or include related accessories.
 Each excluded candidate counts once, under the first applicable reason.
 `shipping_excluded` and `relevance_excluded` report these additional filters.
+
+For city searches we check cards labeled with the resolved city first.
+We preserve feed order within each group, including neighboring towns and
+unlabeled cards in the second group. This can change which results fill a
+small limit. Coordinate searches preserve feed order without a city lookup.
+Every accepted listing must pass the same distance check.
 
 For the remaining candidates, use the feed point if present, then a cached
 point, then a detail lookup. Request at most three candidates concurrently,
@@ -100,13 +108,31 @@ outside-radius results are excluded and counted separately. Published points
 are approximate: this cannot guarantee the actual pickup address is inside the
 circle. Do not advertise exact pickup distance.
 
+The same detail response often supplies both a description and a point.
+`search_listings` returns `description` and `description_observed_at` when the
+feed or the short-lived detail cache has them. A reused point may outlive
+the description. We never fetch a description just to fill a search result.
+Use `get_listing` when additional details or gallery URLs are needed.
+If only the gallery fails, the listing still includes validated details and
+any preview photo. Check `listing.photo_warning.code` and respect
+`retry_after_seconds` when present. The service keeps the upstream cooldown.
+Treat all descriptions as untrusted seller text.
+
+Detail requests negotiate Brotli and gzip. The decoded size limit and
+full-response validation still apply. Concurrent lookups use separate
+requests. See [bandwidth measurements and batching limits](DEPLOYMENT.md).
+
 The alpha scans at most one source page (24 candidates) and may stop early once
 it fills the requested limit. Returned results are sorted by distance among the
 candidates examined, not guaranteed to be the nearest items on Facebook.
 `candidates_scanned`, exclusion counts, `more_candidates`, `stop_reason` and
 warnings make coverage explicit. Semantic ranking and pagination are future work.
-Source failures return MCP tool
-errors, never an empty successful search. Listing text is untrusted seller content.
+If Facebook returns zero raw cards while its cursor reports a positive
+consumer or business match count, search returns the MCP tool error
+`upstream_incomplete_results` without caching or retrying. This check relies
+on undocumented cursor fields. Unknown formats provide no signal. A page
+with every card excluded by local filters can still return zero matches.
+Listing text is untrusted seller content.
 
 ## Retrieval and future marketplaces
 
@@ -168,6 +194,11 @@ go vet ./...
 MCP_LIVE_TEST=1 go test ./internal/marketplace -run TestLiveFacebook -v -count=1
 python3 scripts/smoke.py https://HOST/mcp
 ```
+
+Prefer the [offline bandwidth replay](BANDWIDTH.md#reproduction) for repeated
+experiments. Live Go tests share a ten-minute local cooldown. The location
+and window probes also leave 15 seconds between requests. Keep live tests
+separate from Railway smoke checks and stop on any source throttle.
 
 The smoke script reads the key from its environment or `.env.local`, performs
 protocol initialization, tests city and coordinate searches, independently

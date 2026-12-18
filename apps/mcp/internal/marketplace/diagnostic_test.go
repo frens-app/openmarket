@@ -52,6 +52,7 @@ func TestDiagnosticSearch(t *testing.T) {
 	if os.Getenv("MCP_DIAGNOSTIC") != "1" {
 		t.Skip("opt-in single network request")
 	}
+	startLiveProbe(t)
 	config := DefaultFacebookConfig()
 	var err error
 	config.ProxyURL, err = ParseProxyURL(os.Getenv("FACEBOOK_PROXY_URL"))

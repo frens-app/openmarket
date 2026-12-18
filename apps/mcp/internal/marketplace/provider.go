@@ -39,7 +39,17 @@ func (p *FacebookProvider) GetListing(ctx context.Context, id string) (Listing, 
 	p.rememberLocation(l)
 	photos, err := p.source.Photos(ctx, id)
 	if err != nil {
-		return Listing{}, err
+		if ctx.Err() != nil {
+			return Listing{}, ctx.Err()
+		}
+		// Preserve the validated core and its preview. The source still
+		// enforces any cooldown and only caches successful gallery reads.
+		l.PhotoWarning = &PhotoWarning{Code: ErrorCode(err)}
+		var sourceErr *SourceError
+		if errors.As(err, &sourceErr) {
+			l.PhotoWarning.RetryAfterSeconds = sourceErr.RetryAfterSeconds
+		}
+		return l, nil
 	}
 	l.Photos = photos
 	return l, nil
@@ -81,13 +91,17 @@ func (p *FacebookProvider) search(ctx context.Context, input SearchInput) (Searc
 		count = 24
 		result.MoreCandidates = true
 	}
-	// Reserve at most one candidate per open result slot. A failed radius
-	// check frees the slot for the next pass through the feed.
+	candidates := page.Listings[:count]
+	if origin.Source == "city_center" {
+		candidates = cityFirst(candidates, origin.Name)
+	}
 	// Preserve any available points even for items skipped by this search.
-	for _, l := range page.Listings[:count] {
+	for _, l := range candidates {
 		p.rememberLocation(l)
 	}
 	terms := productTerms(input.Query)
+	// Reserve at most one candidate per open result slot. A failed radius
+	// check frees the slot for the next pass through the feed.
 	for next := 0; next < count; {
 		type candidate struct {
 			listing  Listing
@@ -96,7 +110,7 @@ func (p *FacebookProvider) search(ctx context.Context, input SearchInput) (Searc
 		}
 		batch := make([]candidate, 0, min(3, input.Limit-len(result.Listings)))
 		for next < count && len(batch) < cap(batch) {
-			l := page.Listings[next]
+			l := candidates[next]
 			next++
 			result.CandidatesScanned++
 			switch {
@@ -145,6 +159,14 @@ func (p *FacebookProvider) search(ctx context.Context, input SearchInput) (Searc
 				continue
 			}
 			l.Location, l.LocationObservedAt, l.DistanceKM = obs.location.Point, obs.location.ObservedAt, &distance
+			// Radius checks often fetch the description in the same response.
+			// Never turn a feed or coordinate cache hit into a detail request.
+			if l.Description == "" {
+				if detail, ok := p.source.core.lookup(l.ID); ok && detail.Description != "" {
+					l.Description = detail.Description
+					l.DescriptionObservedAt = detail.DescriptionObservedAt
+				}
+			}
 			result.Listings = append(result.Listings, l)
 		}
 		if len(result.Listings) >= input.Limit {
@@ -162,6 +184,21 @@ func (p *FacebookProvider) search(ctx context.Context, input SearchInput) (Searc
 		}
 	}
 	return result, nil
+}
+
+// City labels guide lookup order only. Preserve source order in each group
+// and keep unlabeled and neighboring cards eligible for the distance check.
+func cityFirst(cards []Listing, city string) []Listing {
+	local := make([]Listing, 0, len(cards))
+	var rest []Listing
+	for _, card := range cards {
+		if matchesCity(cityParts(card.City), city) {
+			local = append(local, card)
+		} else {
+			rest = append(rest, card)
+		}
+	}
+	return append(local, rest...)
 }
 
 func (p *FacebookProvider) rememberLocation(l Listing) {

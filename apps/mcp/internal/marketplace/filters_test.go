@@ -69,7 +69,9 @@ func TestFilterBeforeLocation(t *testing.T) {
 			if id == "11" {
 				lon = 0.1
 			}
-			data = object{"viewer": object{"marketplace_product_details_page": object{"target": fixtureListing(id, &lon)}}}
+			target := fixtureListing(id, &lon)
+			target["redacted_description"] = object{"text": "Desk " + id}
+			data = object{"viewer": object{"marketplace_product_details_page": object{"target": target}}}
 		default:
 			t.Error("unexpected operation")
 		}
@@ -93,6 +95,9 @@ func TestFilterBeforeLocation(t *testing.T) {
 		got.CandidatesScanned != 12 || got.Unavailable != 3 || got.PriceExcluded != 3 || got.ShippingExcluded != 1 ||
 		got.RelevanceExcluded != 1 || got.OutsideRadius != 2 || got.UnknownLocation != 0 || !got.MoreCandidates || got.StopReason != "limit_reached" {
 		t.Fatalf("unexpected result: %+v", got)
+	}
+	if got.Listings[0].Description != "Desk 12" || got.Listings[0].DescriptionObservedAt == nil || got.Listings[1].Description != "" {
+		t.Fatal("expected a description only for the item whose location required a detail read")
 	}
 }
 
