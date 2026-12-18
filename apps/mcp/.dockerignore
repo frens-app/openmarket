@@ -1,0 +1,7 @@
+.env*
+build
+*.test
+*.log
+deployment.local.json
+.railway
+node_modules

@@ -1,0 +1,229 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "# Actor information\n## [Facebook marketplace scraper](https://apify.com/curious_coder/facebook-marketplace) (`curious_coder/facebook-marketplace`)\n- **URL:** https://apify.com/curious_coder/facebook-marketplace\n- **[Pricing](https://apify.com/curious_coder/facebook-marketplace/pricing):** This Actor is paid per event:\n  - **Listing item basic info**: Listing item basic info ($0.0005 per event)\n  - **Listing item full details**: Listing item full details ($0.001 per event)\n  - **Actor Start**: Charged when the Actor starts running. Number of events charged depends on Actor memory (one event per GB, minimum one event). ($0.00005 per event)\n- **Stats:** 6,470 total users, 823 monthly users"
+    },
+    {
+      "type": "text",
+      "text": "# [Input schema](https://apify.com/curious_coder/facebook-marketplace/input)\n```json\n{\"title\":\"Facebook marketplace Scraper\",\"type\":\"object\",\"description\":\"⚠️ Search results vary by proxy country and login status; set proxy country to your target region and use an incognito window to search and compare the results.\\n\\n ⚠️ Cookies are required to get seller information.\",\"schemaVersion\":1,\"properties\":{\"urls\":{\"title\":\"Facebook marketplace URLs\",\"description\":\"Search URLs (e.g. [marketplace search](https://www.facebook.com/marketplace/nyc/cars)) or individual listing URLs (e.g. https://www.facebook.com/marketplace/item/3195892660712281/). Open in incognito to verify accessibility. Optional if Filters are set.\",\"type\":\"array\",\"prefill\":[\"https://www.facebook.com/marketplace/nyc/cars/\"]},\"searchKeyword\":{\"title\":\"Search keyword\",\"description\":\"Search term for Marketplace listings (e.g. couch, used bike).\",\"type\":\"string\",\"prefill\":\"\"},\"location\":{\"title\":\"Location\",\"description\":\"To avoid matching wrong locations with similar names use location in the format \\\"City, State, Country\\\" (e.g. \\\"Los Angeles, California, United States\\\", \\\"Brooklyn, New York, United States\\\"). Also supports postal codes. Resolved to exact coordinates via Facebook's location search. For full control, set Latitude/Longitude instead.\",\"type\":\"string\",\"prefill\":\"\"},\"radiusKm\":{\"title\":\"Radius (km)\",\"description\":\"This is always km regardless of region: Facebook's UI may display miles in mile-using regions (e.g. the US), but it converts to km for the request (selecting 80 miles becomes radius=128). So to target 80 miles, enter 128. Combine with Location (city name / postal code) or Latitude/Longitude.\",\"type\":\"integer\"},\"latitude\":{\"title\":\"Latitude\",\"description\":\"Center latitude for Filters-based searches. When set with Longitude, overrides the Location field (location name lookup is skipped). Ignored if you paste URLs above. Set Longitude too.\",\"type\":\"number\"},\"longitude\":{\"title\":\"Longitude\",\"description\":\"Center longitude for Filters-based searches. Use together with Latitude (and optionally Radius) to target an exact area; overrides Location when both coordinates are set. Ignored if you paste URLs above.\",\"type\":\"number\"},\"sortBy\":{\"title\":\"Sort by\",\"description\":\"Order of the search results. Applies to Filters-based searches (ignored when you paste your own URLs).\",\"type\":\"string\",\"enum\":[\"creation_time_descend\",\"price_ascend\",\"price_descend\",\"distance_ascend\"],\"default\":\"\"},\"minPrice\":{\"title\":\"Min price\",\"description\":\"Minimum listing price, in the searched location's local currency (e.g. a search in India filters in ₹). The currency follows the location, not the proxy region.\",\"type\":\"integer\"},\"maxPrice\":{\"title\":\"Max price\",\"description\":\"Maximum listing price, in the searched location's local currency (e.g. a search in India filters in ₹). The currency follows the location, not the proxy region.\",\"type\":\"integer\"},\"condition\":{\"title\":\"Condition\",\"description\":\"Item condition(s) to include. Leave empty for any condition.\",\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"new\",\"used_like_new\",\"used_good\",\"used_fair\"],\"enumTitles\":[\"New\",\"Used - like new\",\"Used - good\",\"Used - fair\"]}},\"daysSinceListed\":{\"title\":\"Date listed\",\"description\":\"Only include listings posted within this window.\",\"type\":\"string\",\"enum\":[\"1\",\"7\",\"30\"],\"default\":\"\"},\"availability\":{\"title\":\"Availability\",\"description\":\"Filter by listing availability.\",\"type\":\"string\",\"enum\":[\"in_stock\",\"out_of_stock\"],\"default\":\"\"},\"deliveryMethod\":{\"title\":\"Delivery method\",\"description\":\"Filter by how the item is delivered.\",\"type\":\"string\",\"enum\":[\"local_pickup\",\"shipping\"],\"default\":\"\"},\"getListingDetails\":{\"title\":\"Get listing details\",\"description\":\"Scraper will visit details page and extract more information\",\"type\":\"boolean\",\"default\":true},\"getAllListingPhotos\":{\"title\":\"Get all listing photos\",\"description\":\"When get listing details is enabled, fetch listing media (images). Set to false to skip media API calls and reduce requests by ~33%\",\"type\":\"boolean\",\"default\":true},\"strictFiltering\":{\"title\":\"Strict filtering\",\"description\":\"Exclude listings that are broad matches (outside location, similar items, etc.)\",\"type\":\"boolean\",\"default\":false},\"maxPagesPerUrl\":{\"title\":\"Max pages per URL\",\"description\":\"Maximum number of search pages to scrape per search URL.\",\"type\":\"integer\"},\"untilDate\":{\"title\":\"Until date\",\"description\":\"Scrape listings until this date (YYYY-MM-DD). Only works if Get listing details is enabled and search url is sorted by newest first or url contains `sortBy=creation_time_descend`\",\"type\":\"string\"},\"proxy\":{\"title\":\"Set proxy country\",\"description\":\"Set proxy country to your target marketplace region (e.g. US, IN, UK). Results depend on proxy region. Proxies are managed internally you only need to set proxy country in proxy input field.\",\"type\":\"object\"},\"cookies\":{\"title\":\"Cookies\",\"description\":\"Facebook cookies for authenticated scraping. \\n\\nWhen provided, enables seller details scraping. \\n\\nRequires logged-in session cookies (`c_user` and `xs`). Accepts **Header string** (`name1=value1; name2=value2`) or **JSON** export. \\n\\nConcurrency is set to 1 and random delays are added when using cookies.\\n\\n[Description truncated]\",\"type\":\"string\",\"prefill\":\"\"},\"onlyNewListings\":{\"title\":\"Scrape only new or changed listings\",\"description\":\"Remember scraped search listings across runs and skip unchanged items before fetching their details. Listings are scraped again when their price, availability, or other visible search-result content changes.\",\"type\":\"boolean\",\"default\":false},\"cacheStorageId\":{\"title\":\"Cache storage to use for existing listings\",\"description\":\"Key-value store shared by monitoring runs. Defaults to facebook-marketplace-listing-cache when empty. Use a separate store for each independent search/workflow so listings from different keywords or locations do not share one cache and get skipped\",\"type\":\"string\"}}}\n```"
+    },
+    {
+      "type": "text",
+      "text": "Actor 'curious_coder/facebook-marketplace' has no server interface."
+    },
+    {
+      "type": "text",
+      "text": "This Actor is not exposed as a tool and cannot be run in this configuration. To use it,\ncreate your own Apify MCP server configuration at https://mcp.apify.com and add it to your agent."
+    }
+  ],
+  "structuredContent": {
+    "actorInfo": {
+      "title": "Facebook marketplace scraper",
+      "url": "https://apify.com/curious_coder/facebook-marketplace",
+      "id": "Y0QGH7cuqgKtNbEgt",
+      "fullName": "curious_coder/facebook-marketplace",
+      "pictureUrl": "https://images.apifyusercontent.com/WFropm4q5XRNpeXpdiPa7F_BD1aID4Y6rqot3DQxAmw/rs:fill:76:76/cb:1/aHR0cHM6Ly9hcGlmeS1pbWFnZS11cGxvYWRzLXByb2QuczMuYW1hem9uYXdzLmNvbS9ZMFFHSDdjdXFnS3ROYkVndC84cXJadXFqVDh5U2NxUzRwTC1mYWNlYm9vay5qcGVn.webp",
+      "developer": {
+        "username": "",
+        "isOfficialApify": false,
+        "url": ""
+      },
+      "description": "",
+      "categories": [],
+      "pricing": {
+        "model": "PAY_PER_EVENT",
+        "userTier": "FREE",
+        "events": [
+          {
+            "title": "Listing item basic info",
+            "description": "Listing item basic info",
+            "priceUsd": 0.0005
+          },
+          {
+            "title": "Listing item full details",
+            "description": "Listing item full details",
+            "priceUsd": 0.001
+          },
+          {
+            "title": "Actor Start",
+            "description": "Charged when the Actor starts running. Number of events charged depends on Actor memory (one event per GB, minimum one event).",
+            "priceUsd": 0.00005
+          }
+        ]
+      },
+      "stats": {
+        "totalUsers": 6470,
+        "monthlyUsers": 823
+      },
+      "isDeprecated": false
+    },
+    "inputSchema": {
+      "title": "Facebook marketplace Scraper",
+      "type": "object",
+      "description": "⚠️ Search results vary by proxy country and login status; set proxy country to your target region and use an incognito window to search and compare the results.\n\n ⚠️ Cookies are required to get seller information.",
+      "schemaVersion": 1,
+      "properties": {
+        "urls": {
+          "title": "Facebook marketplace URLs",
+          "description": "Search URLs (e.g. [marketplace search](https://www.facebook.com/marketplace/nyc/cars)) or individual listing URLs (e.g. https://www.facebook.com/marketplace/item/3195892660712281/). Open in incognito to verify accessibility. Optional if Filters are set.",
+          "type": "array",
+          "prefill": [
+            "https://www.facebook.com/marketplace/nyc/cars/"
+          ]
+        },
+        "searchKeyword": {
+          "title": "Search keyword",
+          "description": "Search term for Marketplace listings (e.g. couch, used bike).",
+          "type": "string",
+          "prefill": ""
+        },
+        "location": {
+          "title": "Location",
+          "description": "To avoid matching wrong locations with similar names use location in the format \"City, State, Country\" (e.g. \"Los Angeles, California, United States\", \"Brooklyn, New York, United States\"). Also supports postal codes. Resolved to exact coordinates via Facebook's location search. For full control, set Latitude/Longitude instead.",
+          "type": "string",
+          "prefill": ""
+        },
+        "radiusKm": {
+          "title": "Radius (km)",
+          "description": "This is always km regardless of region: Facebook's UI may display miles in mile-using regions (e.g. the US), but it converts to km for the request (selecting 80 miles becomes radius=128). So to target 80 miles, enter 128. Combine with Location (city name / postal code) or Latitude/Longitude.",
+          "type": "integer"
+        },
+        "latitude": {
+          "title": "Latitude",
+          "description": "Center latitude for Filters-based searches. When set with Longitude, overrides the Location field (location name lookup is skipped). Ignored if you paste URLs above. Set Longitude too.",
+          "type": "number"
+        },
+        "longitude": {
+          "title": "Longitude",
+          "description": "Center longitude for Filters-based searches. Use together with Latitude (and optionally Radius) to target an exact area; overrides Location when both coordinates are set. Ignored if you paste URLs above.",
+          "type": "number"
+        },
+        "sortBy": {
+          "title": "Sort by",
+          "description": "Order of the search results. Applies to Filters-based searches (ignored when you paste your own URLs).",
+          "type": "string",
+          "enum": [
+            "creation_time_descend",
+            "price_ascend",
+            "price_descend",
+            "distance_ascend"
+          ],
+          "default": ""
+        },
+        "minPrice": {
+          "title": "Min price",
+          "description": "Minimum listing price, in the searched location's local currency (e.g. a search in India filters in ₹). The currency follows the location, not the proxy region.",
+          "type": "integer"
+        },
+        "maxPrice": {
+          "title": "Max price",
+          "description": "Maximum listing price, in the searched location's local currency (e.g. a search in India filters in ₹). The currency follows the location, not the proxy region.",
+          "type": "integer"
+        },
+        "condition": {
+          "title": "Condition",
+          "description": "Item condition(s) to include. Leave empty for any condition.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "new",
+              "used_like_new",
+              "used_good",
+              "used_fair"
+            ],
+            "enumTitles": [
+              "New",
+              "Used - like new",
+              "Used - good",
+              "Used - fair"
+            ]
+          }
+        },
+        "daysSinceListed": {
+          "title": "Date listed",
+          "description": "Only include listings posted within this window.",
+          "type": "string",
+          "enum": [
+            "1",
+            "7",
+            "30"
+          ],
+          "default": ""
+        },
+        "availability": {
+          "title": "Availability",
+          "description": "Filter by listing availability.",
+          "type": "string",
+          "enum": [
+            "in_stock",
+            "out_of_stock"
+          ],
+          "default": ""
+        },
+        "deliveryMethod": {
+          "title": "Delivery method",
+          "description": "Filter by how the item is delivered.",
+          "type": "string",
+          "enum": [
+            "local_pickup",
+            "shipping"
+          ],
+          "default": ""
+        },
+        "getListingDetails": {
+          "title": "Get listing details",
+          "description": "Scraper will visit details page and extract more information",
+          "type": "boolean",
+          "default": true
+        },
+        "getAllListingPhotos": {
+          "title": "Get all listing photos",
+          "description": "When get listing details is enabled, fetch listing media (images). Set to false to skip media API calls and reduce requests by ~33%",
+          "type": "boolean",
+          "default": true
+        },
+        "strictFiltering": {
+          "title": "Strict filtering",
+          "description": "Exclude listings that are broad matches (outside location, similar items, etc.)",
+          "type": "boolean",
+          "default": false
+        },
+        "maxPagesPerUrl": {
+          "title": "Max pages per URL",
+          "description": "Maximum number of search pages to scrape per search URL.",
+          "type": "integer"
+        },
+        "untilDate": {
+          "title": "Until date",
+          "description": "Scrape listings until this date (YYYY-MM-DD). Only works if Get listing details is enabled and search url is sorted by newest first or url contains `sortBy=creation_time_descend`",
+          "type": "string"
+        },
+        "proxy": {
+          "title": "Set proxy country",
+          "description": "Set proxy country to your target marketplace region (e.g. US, IN, UK). Results depend on proxy region. Proxies are managed internally you only need to set proxy country in proxy input field.",
+          "type": "object"
+        },
+        "cookies": {
+          "title": "Cookies",
+          "description": "Facebook cookies for authenticated scraping. \n\nWhen provided, enables seller details scraping. \n\nRequires logged-in session cookies (`c_user` and `xs`). Accepts **Header string** (`name1=value1; name2=value2`) or **JSON** export. \n\nConcurrency is set to 1 and random delays are added when using cookies.\n\n[Description truncated]",
+          "type": "string",
+          "prefill": ""
+        },
+        "onlyNewListings": {
+          "title": "Scrape only new or changed listings",
+          "description": "Remember scraped search listings across runs and skip unchanged items before fetching their details. Listings are scraped again when their price, availability, or other visible search-result content changes.",
+          "type": "boolean",
+          "default": false
+        },
+        "cacheStorageId": {
+          "title": "Cache storage to use for existing listings",
+          "description": "Key-value store shared by monitoring runs. Defaults to facebook-marketplace-listing-cache when empty. Use a separate store for each independent search/workflow so listings from different keywords or locations do not share one cache and get skipped",
+          "type": "string"
+        }
+      }
+    }
+  },
+  "isError": false
+}

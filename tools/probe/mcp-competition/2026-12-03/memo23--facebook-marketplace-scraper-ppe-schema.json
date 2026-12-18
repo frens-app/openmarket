@@ -1,0 +1,454 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "# Actor information\n## [Facebook Marketplace [$1.5💰] Get newest items ASAP](https://apify.com/memo23/facebook-marketplace-scraper-ppe) (`memo23/facebook-marketplace-scraper-ppe`)\n- **URL:** https://apify.com/memo23/facebook-marketplace-scraper-ppe\n- **[Pricing](https://apify.com/memo23/facebook-marketplace-scraper-ppe/pricing):** This Actor is paid per event:\n  - **result**: Single result in the default dataset. (FREE: $0.0015, BRONZE: $0.0015, SILVER: $0.001425, GOLD: $0.00135, PLATINUM: $0.00135, DIAMOND: $0.00135 per event)\n  - **Additional cost for monitoring mode**: Charged for each item result check ($0.001 per event)\n  - **Actor Start**: Charged when the Actor starts running. Number of events charged depends on Actor memory (one event per GB, minimum one event). ($0.005 per event)\n  - **Detail page enrichment**: Charged once per listing enriched with full detail (seller info, vehicle specs, all photos, video, precise location) when includeSeller is enabled. Covers the extra detail-page fetch. ($0.001 per event)\n- **Stats:** 1,859 total users, 369 monthly users"
+    },
+    {
+      "type": "text",
+      "text": "# [Input schema](https://apify.com/memo23/facebook-marketplace-scraper-ppe/input)\n```json\n{\"title\":\"Facebook MarketPlace Scraper\",\"type\":\"object\",\"schemaVersion\":1,\"properties\":{\"startUrls\":{\"title\":\"URLs of the Marketplace search pages to scrape\",\"description\":\"Paste one or more Facebook Marketplace URLs such as `'https://www.facebook.com/marketplace/nyc/search/?query=sleeper%20trucks'`.\",\"type\":\"array\",\"prefill\":[\"https://www.facebook.com/marketplace/nyc/search/?query=sleeper%20trucks\"]},\"searchQuery\":{\"title\":\"Keyword to search\",\"description\":\"Search term to use when building a Marketplace search URL.\",\"type\":\"string\",\"prefill\":\"free\"},\"searchQueries\":{\"title\":\"Multiple keywords / batch searches\",\"description\":\"Optional list of multiple search keywords to scrape in a single run (e.g. ['iphone 15', 'macbook pro']). Each keyword will be scraped using the configured location and filters.\",\"type\":\"array\"},\"sortBy\":{\"title\":\"Sort By\",\"description\":\"Sort order used when building the Marketplace search.\",\"type\":\"string\",\"enum\":[\"best_match\",\"creation_time_descend\",\"price_ascend\",\"price_descend\",\"distance_ascend\"],\"default\":\"best_match\"},\"daysSinceListed\":{\"title\":\"Days Since Listed\",\"description\":\"Preset age filter matching the reference repo. Keeps only listings posted within the last N days: `\\\"0\\\"` = any time (default), `\\\"1\\\"` = last 24 hours, `\\\"7\\\"` = last 7 days, `\\\"30\\\"` = last 30 days.\",\"type\":\"string\",\"enum\":[\"0\",\"1\",\"7\",\"30\"],\"default\":\"0\"},\"availability\":{\"title\":\"Availability\",\"description\":\"Availability filter used when building the Marketplace search.\",\"type\":\"string\",\"enum\":[\"in stock\",\"out of stock\"],\"default\":\"in stock\"},\"deliveryMethod\":{\"title\":\"Delivery\",\"description\":\"Delivery filter used when building the Marketplace search.\",\"type\":\"string\",\"enum\":[\"all\",\"local_pick_up\",\"shipping\"],\"default\":\"all\"},\"conditionNew\":{\"title\":\"Condition: New\",\"description\":\"Include new items in the generated Marketplace URL.\",\"type\":\"boolean\",\"default\":false},\"conditionUsedLikeNew\":{\"title\":\"Condition: Used - like new\",\"description\":\"Include used-like-new items in the generated Marketplace URL.\",\"type\":\"boolean\",\"default\":false},\"conditionUsedGood\":{\"title\":\"Condition: Used - good\",\"description\":\"Include used-good items in the generated Marketplace URL.\",\"type\":\"boolean\",\"default\":false},\"conditionUsedFair\":{\"title\":\"Condition: Used - fair\",\"description\":\"Include used-fair items in the generated Marketplace URL.\",\"type\":\"boolean\",\"default\":false},\"minPrice\":{\"title\":\"Min. Price\",\"description\":\"Minimum listing price for the generated Marketplace URL.\",\"type\":\"integer\",\"default\":0},\"maxPrice\":{\"title\":\"Max. Price\",\"description\":\"Maximum listing price for the generated Marketplace URL.\",\"type\":\"integer\",\"default\":0},\"countryPreset\":{\"title\":\"Country preset\",\"description\":\"Optional multi-city preset. Each preset expands into a fixed list of Marketplace locations in that country, and EACH location is a separate start URL - so a preset with 128 locations costs roughly 128x the start fee of a single-location run. Pick the smallest preset that covers what you need. Every location in the expanded ('verified') presets was checked against Facebook and confirmed to resolve to the right place. Leave empty to use a single Marketplace location below.\",\"type\":\"string\",\"enum\":[\"usa\",\"usa_full\",\"can\",\"mex\",\"bra\",\"arg\",\"aus\",\"nzl\",\"ind\",\"gbr\",\"fra\",\"spa\",\"usa_metros\",\"can_full\",\"mex_full\",\"bra_full\",\"arg_full\",\"aus_full\",\"nzl_full\",\"ind_full\",\"gbr_full\",\"fra_full\",\"spa_full\"],\"default\":\"\"},\"marketplaceLocation\":{\"title\":\"Marketplace location\",\"description\":\"Marketplace location: a slug such as `phoenix` or `nyc`, a Facebook page id, or a place written as `City, State, Country` (for example `Los Angeles, California, United States`). The city is what gets searched, and a few cities use Facebook's own short token (`la`, `nyc`). Used for a single generated URL when no country preset is selected. When Location is also filled in, this field is the one that is searched.\",\"type\":\"string\",\"prefill\":\"phoenix\"},\"location\":{\"title\":\"Location\",\"description\":\"Same as Marketplace location, for callers that send a place as `City, State, Country`. Used only when Marketplace location is empty.\",\"type\":\"string\"},\"radiusKm\":{\"title\":\"Search radius (km)\",\"description\":\"Search radius in kilometres. Facebook's logged-out search ignores this value (a 5 km request and an 805 km request return the same listings), so it does not narrow what Facebook sends. Turn on Precise location to drop listings whose own coordinates fall outside this radius. Listings that publish no coordinates are kept. To cover a wider area, add more locations or pick a bigger country preset.\",\"type\":\"integer\",\"default\":200},\"exact\":{\"title\":\"Exact search\",\"description\":\"If checked, Facebook will try to match the search query more exactly when the generated URL is used.\",\"type\":\"boolean\",\"default\":false},\"categories\":{\"title\":\"Categories\",\"description\":\"Pick one or more Facebook Marketplace categories. Each selected category is scraped as its own search (Facebook only accepts one category per search), and the results are combined. Leave empty to search all categories. If you also use a Country preset, every city is searched for every selected category.\",\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[\"vehicles\",\"propertyforsale\",\"propertyrentals\",\"apparel\",\"electronics\",\"entertainment\",\"family\",\"free\",\"garden\",\"hobbies\",\"home\",\"instruments\",\"pets\",\"sports\",\"toys\",\"classifieds\"],\"enumTitles\":[\"Vehicles\",\"Home Sales (Property for sale)\",\"Property Rentals\",\"Apparel\",\"Electronics\",\"Entertainment\",\"Family\",\"Free Stuff\",\"Garden & Outdoor\",\"Hobbies\",\"Home Goods\",\"Musical Instruments\",\"Pet Supplies\",\"Sporting Goods\",\"Toys & Games\",\"Classifieds\"]}},\"categoryId\":{\"title\":\"Category ID (advanced)\",\"description\":\"Advanced: raw Facebook Marketplace category slug(s) to append as `category_id`. Prefer the Categories picker above. You can list several slugs comma-separated (e.g. `vehicles,electronics`) and each is scraped as its own search. Use category slugs like `vehicles` or `propertyforsale`, not numeric IDs.\",\"type\":\"string\"},\"latitude\":{\"title\":\"Latitude\",\"description\":\"Optional latitude for precise pinned-location searches. Provide longitude too.\",\"type\":\"number\"},\"longitude\":{\"title\":\"Longitude\",\"description\":\"Optional longitude for precise pinned-location searches. Provide latitude too.\",\"type\":\"number\"},\"includeSeller\":{\"title\":\"Fetch each listing page (full description, all photos, attributes)\",\"description\":\"If checked, the scraper opens each listing's own page and adds the full description, all photos, structured attributes, precise location and (for vehicles) the complete `vehicle` field set. This is the only way to get the description: Facebook's search feed does not carry it. Charged as one detail-enrichment event per listing on top of the result price.\\n\\n[Description truncated]\",\"type\":\"boolean\",\"default\":false},\"getListingDetails\":{\"title\":\"Get listing details (alias for Fetch each listing page)\",\"description\":\"Alias for includeSeller (`Fetch each listing page`) so API and n8n/Make workflows migrating from other scrapers work without renaming fields.\",\"type\":\"boolean\"},\"getAllListingPhotos\":{\"title\":\"Include all listing photos & videos (when fetching listing page)\",\"description\":\"When Fetch each listing page is enabled, include the full gallery of listing photos and pre-recorded videos in the output. Turn off to keep only the primary photo and slim down the output dataset.\",\"type\":\"boolean\",\"default\":true},\"mustMentionKeywords\":{\"title\":\"Keep only listings that mention\",\"description\":\"Words a listing must mention to be delivered, for example `comic`, `marvel`, `manga`, `graphic novel`. A listing is kept when its title or its description contains one of them. The title is checked first; when it has none of the words and Fetch each listing page is on, the description decides, so a listing that names the item only in its description is kept. With Fetch each listing page off, only the title is checked.\\n\\n[Description truncated]\",\"type\":\"array\"},\"excludeKeywords\":{\"title\":\"Drop listings whose title mentions\",\"description\":\"Words that rule a listing out by its title, for example `costume`, `shirt`, `poster`. A listing is dropped, before its page is opened and without charge, when its title contains one of these words and none of the words in Keep only listings that mention. So `Funko variant comic #1` stays with `funko` here, while `Funko Pop Batman figure` is dropped. Same matching rules as above.\",\"type\":\"array\"},\"flattenOutput\":{\"title\":\"Flatten output for easier use\",\"description\":\"If checked, the actor will export a cleaner, flatter dataset with top-level fields like title, description, location, and pricing. Leave it off to keep the current response format for existing integrations.\",\"type\":\"boolean\",\"default\":false},\"monitoringMode\":{\"title\":\"Run in monitoring mode: only listings new since previous runs are scraped\",\"description\":\"If checked, only listings not delivered in previous runs are scraped. Each run stops paging after a stretch of already-seen pages sized to maxItems, so it does not re-read the whole feed. For a strictly newest-first feed set Sort by to creation_time_descend. On the pay-per-event version, runs from a free Apify plan cannot use monitoring mode: such a run stops before scraping and only the start fee is charged.\",\"type\":\"boolean\",\"default\":false},\"maxListingAgeHours\":{\"title\":\"Max listing age (hours)\",\"description\":\"Deliver only listings created within the last N hours — older ones are dropped before delivery and never billed. Pagination stops once the feed is past the age window. Works best with sortBy=creation_time_descend in the URL and monitoring mode.\\n\\n[Description truncated]\",\"type\":\"integer\",\"default\":0},\"untilDate\":{\"title\":\"Until date\",\"description\":\"Keep listings created on or after this date, written YYYY-MM-DD (UTC). Older listings are dropped before delivery and not billed. When Max listing age is also set, the tighter of the two applies. Listings with no creation time are kept.\",\"type\":\"string\"},\"cacheStorageId\":{\"title\":\"Monitoring cache id\",\"description\":\"Separate seen-listing memory for this monitor. Leave empty to keep using the shared store (`facebook-marketplace-default-filter-ppe`), which is what existing schedules already write to. Set a short name such as `cars-phoenix` when two monitors in the same account must not hide each other's listings. Has effect when Monitoring mode is on.\",\"type\":\"string\"},\"resetMonitoringCache\":{\"title\":\"Reset monitoring cache before this run\",\"description\":\"If checked, the actor will wipe this run's monitoring cache (the store named by Monitoring cache id, or `facebook-marketplace-default-filter-ppe` when that is empty) at the start of this run. All currently-live listings will then be treated as new and pushed to the dataset. Use this once when switching from testing to production, then turn it off so subsequent runs only return genuinely new items. Has no effect when `monitoringMode` is off.\",\"type\":\"boolean\",\"default\":false},\"preciseLocation\":{\"title\":\"Precise location filtering\",\"description\":\"If checked, the scraper will enforce strict geo-filtering. It will use latitude/longitude from the URL (e.g. &latitude=39.04&longitude=-77.49&radius=65) instead of coordinates inferred by Facebook from the proxy IP. Results whose location falls outside the requested radius will be discarded. Recommended when Facebook redirects away from the city slug and returns listings from the wrong region.\",\"type\":\"boolean\",\"default\":false},\"locationResultsMode\":{\"title\":\"How should location be handled?\",\"description\":\"Choose whether to keep as many Facebook results as possible, keep them but mark far-away ones, or only keep listings that fall inside the resolved search radius after checking item detail pages.\",\"type\":\"string\",\"enum\":[\"maximize_results\",\"mark_far_results\",\"only_nearby_results\"],\"default\":\"maximize_results\"},\"cookies\":{\"title\":\"Facebook cookies — optional, only for seller identity\",\"description\":\"OPTIONAL. Every listing field — photos, description, location, price, dates and vehicle data — is returned without cookies. Supply them only to populate `marketplace_listing_seller`: Facebook stopped exposing seller identity to logged-out sessions, so with `includeSeller` on and no cookies that one field comes back empty and the run says so in the log. Export with a browser extension such as EditThisCookie; they are sanitised and reused for both URL-based and filter-generated searches.\",\"type\":\"array\",\"prefill\":[]},\"maxItems\":{\"title\":\"Maximum items per crawl\",\"description\":\"Maximum listings to scrape PER START URL (each URL gets its own budget — 12 URLs with maxItems 72 can return up to 864 items). In filter mode (no start URLs) it is simply the run's total. The run never exceeds your maximum cost per run setting. On the pay-per-event version, runs from a free Apify plan are limited to 1 start URL and 60 results.\",\"type\":\"integer\",\"default\":100},\"minDelay\":{\"title\":\"Min delay between result pages\",\"description\":\"Minimum pause in seconds between search result pages. Lower = faster and cheaper runs; raise it if very large runs slow down or fail.\",\"type\":\"integer\",\"default\":2},\"maxDelay\":{\"title\":\"Max delay between result pages\",\"description\":\"Maximum pause in seconds between search result pages. Lower = faster and cheaper runs; raise it if very large runs slow down or fail.\",\"type\":\"integer\",\"default\":5},\"maxConcurrency\":{\"title\":\"Max Concurrency\",\"description\":\"Maximum number of pages that can be processed at the same time.\",\"type\":\"integer\",\"default\":10},\"minConcurrency\":{\"title\":\"Min Concurrency\",\"description\":\"Minimum number of pages that will be processed at the same time.\",\"type\":\"integer\",\"default\":1},\"maxRequestRetries\":{\"title\":\"Max Request Retries\",\"description\":\"Number of times the crawler will retry a failed request before giving up. Keep this low (5-10) so a single deterministic error cannot burn the entire run timeout on retries.\",\"type\":\"integer\",\"default\":10},\"discordWebhookUrl\":{\"title\":\"Discord Webhook URL\",\"description\":\"Optional Discord webhook URL (e.g. `https://discord.com/api/webhooks/...`). Formatted embed cards with price, photos, and links will be posted instantly.\",\"type\":\"string\"},\"telegramBotToken\":{\"title\":\"Telegram Bot Token\",\"description\":\"Optional Telegram Bot API Token from @BotFather.\",\"type\":\"string\"},\"telegramChatId\":{\"title\":\"Telegram Chat ID\",\"description\":\"Optional Telegram Chat ID or Channel ID to receive alert messages.\",\"type\":\"string\"},\"proxy\":{\"title\":\"Proxy configuration (optional override)\",\"description\":\"Leave empty to use a residential proxy automatically — on the pay-per-event build that is the actor's own built-in residential proxy at no extra cost to you; on the rental build it defaults to Apify Residential. Only set this if you want to use your own proxies. Do NOT select the Apify datacenter group: Facebook blocks datacenter IPs and returns an empty page for every request.\",\"type\":\"object\"}}}\n```"
+    },
+    {
+      "type": "text",
+      "text": "Actor 'memo23/facebook-marketplace-scraper-ppe' has no server interface."
+    },
+    {
+      "type": "text",
+      "text": "This Actor is not exposed as a tool and cannot be run in this configuration. To use it,\ncreate your own Apify MCP server configuration at https://mcp.apify.com and add it to your agent."
+    }
+  ],
+  "structuredContent": {
+    "actorInfo": {
+      "title": "Facebook Marketplace [$1.5💰] Get newest items ASAP",
+      "url": "https://apify.com/memo23/facebook-marketplace-scraper-ppe",
+      "id": "eaycjEuCMKHBDuL9z",
+      "fullName": "memo23/facebook-marketplace-scraper-ppe",
+      "pictureUrl": "https://images.apifyusercontent.com/nKMo9NFaL_X5HFMFiKNHuGA-Ci2vE_qSh-zwYSCpsFo/rs:fill:76:76/cb:1/aHR0cHM6Ly9hcGlmeS1pbWFnZS11cGxvYWRzLXByb2QuczMudXMtZWFzdC0xLmFtYXpvbmF3cy5jb20vbmduOHZSRVNUa3NleVdFNnAtYWN0b3ItZWF5Y2pFdUNNS0hCRHVMOXotUnhiWUF0SjBsdy1mYWNlYm9vay5wbmc.webp",
+      "developer": {
+        "username": "",
+        "isOfficialApify": false,
+        "url": ""
+      },
+      "description": "",
+      "categories": [],
+      "pricing": {
+        "model": "PAY_PER_EVENT",
+        "userTier": "FREE",
+        "events": [
+          {
+            "title": "result",
+            "description": "Single result in the default dataset.",
+            "tieredPricing": [
+              {
+                "tier": "FREE",
+                "priceUsd": 0.0015
+              },
+              {
+                "tier": "BRONZE",
+                "priceUsd": 0.0015
+              },
+              {
+                "tier": "SILVER",
+                "priceUsd": 0.001425
+              },
+              {
+                "tier": "GOLD",
+                "priceUsd": 0.00135
+              },
+              {
+                "tier": "PLATINUM",
+                "priceUsd": 0.00135
+              },
+              {
+                "tier": "DIAMOND",
+                "priceUsd": 0.00135
+              }
+            ]
+          },
+          {
+            "title": "Additional cost for monitoring mode",
+            "description": "Charged for each item result check",
+            "priceUsd": 0.001
+          },
+          {
+            "title": "Actor Start",
+            "description": "Charged when the Actor starts running. Number of events charged depends on Actor memory (one event per GB, minimum one event).",
+            "priceUsd": 0.005
+          },
+          {
+            "title": "Detail page enrichment",
+            "description": "Charged once per listing enriched with full detail (seller info, vehicle specs, all photos, video, precise location) when includeSeller is enabled. Covers the extra detail-page fetch.",
+            "priceUsd": 0.001
+          }
+        ]
+      },
+      "stats": {
+        "totalUsers": 1859,
+        "monthlyUsers": 369
+      },
+      "isDeprecated": false
+    },
+    "inputSchema": {
+      "title": "Facebook MarketPlace Scraper",
+      "type": "object",
+      "schemaVersion": 1,
+      "properties": {
+        "startUrls": {
+          "title": "URLs of the Marketplace search pages to scrape",
+          "description": "Paste one or more Facebook Marketplace URLs such as `'https://www.facebook.com/marketplace/nyc/search/?query=sleeper%20trucks'`.",
+          "type": "array",
+          "prefill": [
+            "https://www.facebook.com/marketplace/nyc/search/?query=sleeper%20trucks"
+          ]
+        },
+        "searchQuery": {
+          "title": "Keyword to search",
+          "description": "Search term to use when building a Marketplace search URL.",
+          "type": "string",
+          "prefill": "free"
+        },
+        "searchQueries": {
+          "title": "Multiple keywords / batch searches",
+          "description": "Optional list of multiple search keywords to scrape in a single run (e.g. ['iphone 15', 'macbook pro']). Each keyword will be scraped using the configured location and filters.",
+          "type": "array"
+        },
+        "sortBy": {
+          "title": "Sort By",
+          "description": "Sort order used when building the Marketplace search.",
+          "type": "string",
+          "enum": [
+            "best_match",
+            "creation_time_descend",
+            "price_ascend",
+            "price_descend",
+            "distance_ascend"
+          ],
+          "default": "best_match"
+        },
+        "daysSinceListed": {
+          "title": "Days Since Listed",
+          "description": "Preset age filter matching the reference repo. Keeps only listings posted within the last N days: `\"0\"` = any time (default), `\"1\"` = last 24 hours, `\"7\"` = last 7 days, `\"30\"` = last 30 days.",
+          "type": "string",
+          "enum": [
+            "0",
+            "1",
+            "7",
+            "30"
+          ],
+          "default": "0"
+        },
+        "availability": {
+          "title": "Availability",
+          "description": "Availability filter used when building the Marketplace search.",
+          "type": "string",
+          "enum": [
+            "in stock",
+            "out of stock"
+          ],
+          "default": "in stock"
+        },
+        "deliveryMethod": {
+          "title": "Delivery",
+          "description": "Delivery filter used when building the Marketplace search.",
+          "type": "string",
+          "enum": [
+            "all",
+            "local_pick_up",
+            "shipping"
+          ],
+          "default": "all"
+        },
+        "conditionNew": {
+          "title": "Condition: New",
+          "description": "Include new items in the generated Marketplace URL.",
+          "type": "boolean",
+          "default": false
+        },
+        "conditionUsedLikeNew": {
+          "title": "Condition: Used - like new",
+          "description": "Include used-like-new items in the generated Marketplace URL.",
+          "type": "boolean",
+          "default": false
+        },
+        "conditionUsedGood": {
+          "title": "Condition: Used - good",
+          "description": "Include used-good items in the generated Marketplace URL.",
+          "type": "boolean",
+          "default": false
+        },
+        "conditionUsedFair": {
+          "title": "Condition: Used - fair",
+          "description": "Include used-fair items in the generated Marketplace URL.",
+          "type": "boolean",
+          "default": false
+        },
+        "minPrice": {
+          "title": "Min. Price",
+          "description": "Minimum listing price for the generated Marketplace URL.",
+          "type": "integer",
+          "default": 0
+        },
+        "maxPrice": {
+          "title": "Max. Price",
+          "description": "Maximum listing price for the generated Marketplace URL.",
+          "type": "integer",
+          "default": 0
+        },
+        "countryPreset": {
+          "title": "Country preset",
+          "description": "Optional multi-city preset. Each preset expands into a fixed list of Marketplace locations in that country, and EACH location is a separate start URL - so a preset with 128 locations costs roughly 128x the start fee of a single-location run. Pick the smallest preset that covers what you need. Every location in the expanded ('verified') presets was checked against Facebook and confirmed to resolve to the right place. Leave empty to use a single Marketplace location below.",
+          "type": "string",
+          "enum": [
+            "usa",
+            "usa_full",
+            "can",
+            "mex",
+            "bra",
+            "arg",
+            "aus",
+            "nzl",
+            "ind",
+            "gbr",
+            "fra",
+            "spa",
+            "usa_metros",
+            "can_full",
+            "mex_full",
+            "bra_full",
+            "arg_full",
+            "aus_full",
+            "nzl_full",
+            "ind_full",
+            "gbr_full",
+            "fra_full",
+            "spa_full"
+          ],
+          "default": ""
+        },
+        "marketplaceLocation": {
+          "title": "Marketplace location",
+          "description": "Marketplace location: a slug such as `phoenix` or `nyc`, a Facebook page id, or a place written as `City, State, Country` (for example `Los Angeles, California, United States`). The city is what gets searched, and a few cities use Facebook's own short token (`la`, `nyc`). Used for a single generated URL when no country preset is selected. When Location is also filled in, this field is the one that is searched.",
+          "type": "string",
+          "prefill": "phoenix"
+        },
+        "location": {
+          "title": "Location",
+          "description": "Same as Marketplace location, for callers that send a place as `City, State, Country`. Used only when Marketplace location is empty.",
+          "type": "string"
+        },
+        "radiusKm": {
+          "title": "Search radius (km)",
+          "description": "Search radius in kilometres. Facebook's logged-out search ignores this value (a 5 km request and an 805 km request return the same listings), so it does not narrow what Facebook sends. Turn on Precise location to drop listings whose own coordinates fall outside this radius. Listings that publish no coordinates are kept. To cover a wider area, add more locations or pick a bigger country preset.",
+          "type": "integer",
+          "default": 200
+        },
+        "exact": {
+          "title": "Exact search",
+          "description": "If checked, Facebook will try to match the search query more exactly when the generated URL is used.",
+          "type": "boolean",
+          "default": false
+        },
+        "categories": {
+          "title": "Categories",
+          "description": "Pick one or more Facebook Marketplace categories. Each selected category is scraped as its own search (Facebook only accepts one category per search), and the results are combined. Leave empty to search all categories. If you also use a Country preset, every city is searched for every selected category.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "vehicles",
+              "propertyforsale",
+              "propertyrentals",
+              "apparel",
+              "electronics",
+              "entertainment",
+              "family",
+              "free",
+              "garden",
+              "hobbies",
+              "home",
+              "instruments",
+              "pets",
+              "sports",
+              "toys",
+              "classifieds"
+            ],
+            "enumTitles": [
+              "Vehicles",
+              "Home Sales (Property for sale)",
+              "Property Rentals",
+              "Apparel",
+              "Electronics",
+              "Entertainment",
+              "Family",
+              "Free Stuff",
+              "Garden & Outdoor",
+              "Hobbies",
+              "Home Goods",
+              "Musical Instruments",
+              "Pet Supplies",
+              "Sporting Goods",
+              "Toys & Games",
+              "Classifieds"
+            ]
+          }
+        },
+        "categoryId": {
+          "title": "Category ID (advanced)",
+          "description": "Advanced: raw Facebook Marketplace category slug(s) to append as `category_id`. Prefer the Categories picker above. You can list several slugs comma-separated (e.g. `vehicles,electronics`) and each is scraped as its own search. Use category slugs like `vehicles` or `propertyforsale`, not numeric IDs.",
+          "type": "string"
+        },
+        "latitude": {
+          "title": "Latitude",
+          "description": "Optional latitude for precise pinned-location searches. Provide longitude too.",
+          "type": "number"
+        },
+        "longitude": {
+          "title": "Longitude",
+          "description": "Optional longitude for precise pinned-location searches. Provide latitude too.",
+          "type": "number"
+        },
+        "includeSeller": {
+          "title": "Fetch each listing page (full description, all photos, attributes)",
+          "description": "If checked, the scraper opens each listing's own page and adds the full description, all photos, structured attributes, precise location and (for vehicles) the complete `vehicle` field set. This is the only way to get the description: Facebook's search feed does not carry it. Charged as one detail-enrichment event per listing on top of the result price.\n\n[Description truncated]",
+          "type": "boolean",
+          "default": false
+        },
+        "getListingDetails": {
+          "title": "Get listing details (alias for Fetch each listing page)",
+          "description": "Alias for includeSeller (`Fetch each listing page`) so API and n8n/Make workflows migrating from other scrapers work without renaming fields.",
+          "type": "boolean"
+        },
+        "getAllListingPhotos": {
+          "title": "Include all listing photos & videos (when fetching listing page)",
+          "description": "When Fetch each listing page is enabled, include the full gallery of listing photos and pre-recorded videos in the output. Turn off to keep only the primary photo and slim down the output dataset.",
+          "type": "boolean",
+          "default": true
+        },
+        "mustMentionKeywords": {
+          "title": "Keep only listings that mention",
+          "description": "Words a listing must mention to be delivered, for example `comic`, `marvel`, `manga`, `graphic novel`. A listing is kept when its title or its description contains one of them. The title is checked first; when it has none of the words and Fetch each listing page is on, the description decides, so a listing that names the item only in its description is kept. With Fetch each listing page off, only the title is checked.\n\n[Description truncated]",
+          "type": "array"
+        },
+        "excludeKeywords": {
+          "title": "Drop listings whose title mentions",
+          "description": "Words that rule a listing out by its title, for example `costume`, `shirt`, `poster`. A listing is dropped, before its page is opened and without charge, when its title contains one of these words and none of the words in Keep only listings that mention. So `Funko variant comic #1` stays with `funko` here, while `Funko Pop Batman figure` is dropped. Same matching rules as above.",
+          "type": "array"
+        },
+        "flattenOutput": {
+          "title": "Flatten output for easier use",
+          "description": "If checked, the actor will export a cleaner, flatter dataset with top-level fields like title, description, location, and pricing. Leave it off to keep the current response format for existing integrations.",
+          "type": "boolean",
+          "default": false
+        },
+        "monitoringMode": {
+          "title": "Run in monitoring mode: only listings new since previous runs are scraped",
+          "description": "If checked, only listings not delivered in previous runs are scraped. Each run stops paging after a stretch of already-seen pages sized to maxItems, so it does not re-read the whole feed. For a strictly newest-first feed set Sort by to creation_time_descend. On the pay-per-event version, runs from a free Apify plan cannot use monitoring mode: such a run stops before scraping and only the start fee is charged.",
+          "type": "boolean",
+          "default": false
+        },
+        "maxListingAgeHours": {
+          "title": "Max listing age (hours)",
+          "description": "Deliver only listings created within the last N hours — older ones are dropped before delivery and never billed. Pagination stops once the feed is past the age window. Works best with sortBy=creation_time_descend in the URL and monitoring mode.\n\n[Description truncated]",
+          "type": "integer",
+          "default": 0
+        },
+        "untilDate": {
+          "title": "Until date",
+          "description": "Keep listings created on or after this date, written YYYY-MM-DD (UTC). Older listings are dropped before delivery and not billed. When Max listing age is also set, the tighter of the two applies. Listings with no creation time are kept.",
+          "type": "string"
+        },
+        "cacheStorageId": {
+          "title": "Monitoring cache id",
+          "description": "Separate seen-listing memory for this monitor. Leave empty to keep using the shared store (`facebook-marketplace-default-filter-ppe`), which is what existing schedules already write to. Set a short name such as `cars-phoenix` when two monitors in the same account must not hide each other's listings. Has effect when Monitoring mode is on.",
+          "type": "string"
+        },
+        "resetMonitoringCache": {
+          "title": "Reset monitoring cache before this run",
+          "description": "If checked, the actor will wipe this run's monitoring cache (the store named by Monitoring cache id, or `facebook-marketplace-default-filter-ppe` when that is empty) at the start of this run. All currently-live listings will then be treated as new and pushed to the dataset. Use this once when switching from testing to production, then turn it off so subsequent runs only return genuinely new items. Has no effect when `monitoringMode` is off.",
+          "type": "boolean",
+          "default": false
+        },
+        "preciseLocation": {
+          "title": "Precise location filtering",
+          "description": "If checked, the scraper will enforce strict geo-filtering. It will use latitude/longitude from the URL (e.g. &latitude=39.04&longitude=-77.49&radius=65) instead of coordinates inferred by Facebook from the proxy IP. Results whose location falls outside the requested radius will be discarded. Recommended when Facebook redirects away from the city slug and returns listings from the wrong region.",
+          "type": "boolean",
+          "default": false
+        },
+        "locationResultsMode": {
+          "title": "How should location be handled?",
+          "description": "Choose whether to keep as many Facebook results as possible, keep them but mark far-away ones, or only keep listings that fall inside the resolved search radius after checking item detail pages.",
+          "type": "string",
+          "enum": [
+            "maximize_results",
+            "mark_far_results",
+            "only_nearby_results"
+          ],
+          "default": "maximize_results"
+        },
+        "cookies": {
+          "title": "Facebook cookies — optional, only for seller identity",
+          "description": "OPTIONAL. Every listing field — photos, description, location, price, dates and vehicle data — is returned without cookies. Supply them only to populate `marketplace_listing_seller`: Facebook stopped exposing seller identity to logged-out sessions, so with `includeSeller` on and no cookies that one field comes back empty and the run says so in the log. Export with a browser extension such as EditThisCookie; they are sanitised and reused for both URL-based and filter-generated searches.",
+          "type": "array",
+          "prefill": []
+        },
+        "maxItems": {
+          "title": "Maximum items per crawl",
+          "description": "Maximum listings to scrape PER START URL (each URL gets its own budget — 12 URLs with maxItems 72 can return up to 864 items). In filter mode (no start URLs) it is simply the run's total. The run never exceeds your maximum cost per run setting. On the pay-per-event version, runs from a free Apify plan are limited to 1 start URL and 60 results.",
+          "type": "integer",
+          "default": 100
+        },
+        "minDelay": {
+          "title": "Min delay between result pages",
+          "description": "Minimum pause in seconds between search result pages. Lower = faster and cheaper runs; raise it if very large runs slow down or fail.",
+          "type": "integer",
+          "default": 2
+        },
+        "maxDelay": {
+          "title": "Max delay between result pages",
+          "description": "Maximum pause in seconds between search result pages. Lower = faster and cheaper runs; raise it if very large runs slow down or fail.",
+          "type": "integer",
+          "default": 5
+        },
+        "maxConcurrency": {
+          "title": "Max Concurrency",
+          "description": "Maximum number of pages that can be processed at the same time.",
+          "type": "integer",
+          "default": 10
+        },
+        "minConcurrency": {
+          "title": "Min Concurrency",
+          "description": "Minimum number of pages that will be processed at the same time.",
+          "type": "integer",
+          "default": 1
+        },
+        "maxRequestRetries": {
+          "title": "Max Request Retries",
+          "description": "Number of times the crawler will retry a failed request before giving up. Keep this low (5-10) so a single deterministic error cannot burn the entire run timeout on retries.",
+          "type": "integer",
+          "default": 10
+        },
+        "discordWebhookUrl": {
+          "title": "Discord Webhook URL",
+          "description": "Optional Discord webhook URL (e.g. `https://discord.com/api/webhooks/...`). Formatted embed cards with price, photos, and links will be posted instantly.",
+          "type": "string"
+        },
+        "telegramBotToken": {
+          "title": "Telegram Bot Token",
+          "description": "Optional Telegram Bot API Token from @BotFather.",
+          "type": "string"
+        },
+        "telegramChatId": {
+          "title": "Telegram Chat ID",
+          "description": "Optional Telegram Chat ID or Channel ID to receive alert messages.",
+          "type": "string"
+        },
+        "proxy": {
+          "title": "Proxy configuration (optional override)",
+          "description": "Leave empty to use a residential proxy automatically — on the pay-per-event build that is the actor's own built-in residential proxy at no extra cost to you; on the rental build it defaults to Apify Residential. Only set this if you want to use your own proxies. Do NOT select the Apify datacenter group: Facebook blocks datacenter IPs and returns an empty page for every request.",
+          "type": "object"
+        }
+      }
+    }
+  },
+  "isError": false
+}

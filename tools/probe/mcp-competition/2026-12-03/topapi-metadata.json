@@ -1,0 +1,112 @@
+{
+  "data": {
+    "id": "oxoqoZnfRRk2sKjK5",
+    "userId": "0n2OrQXK4MMaTOkOr",
+    "name": "facebook-marketplace-search-api",
+    "username": "topapi",
+    "description": "Search Facebook Marketplace by keyword or category around any city in one HTTP request and get the listings back: title, price, original price, place, photo, category, date listed, sold status. Optional details: description, all photos, condition, vehicle and property data. No login. MCP ready.",
+    "isPublic": true,
+    "createdAt": "2026-11-18T17:44:08.223Z",
+    "modifiedAt": "2026-12-02T04:12:14.738Z",
+    "taggedBuilds": {
+      "latest": {
+        "buildId": "hqsjeHBkW31UPSARW",
+        "finishedAt": "2026-12-02T04:12:14.738Z",
+        "buildNumberInt": 100006,
+        "buildNumber": "0.1.6"
+      }
+    },
+    "stats": {
+      "totalBuilds": 6,
+      "totalRuns": 59,
+      "totalUsers": 1,
+      "totalUsers7Days": 0,
+      "totalUsers30Days": 0,
+      "totalUsers90Days": 0,
+      "lastRunStartedAt": "2026-12-02T04:12:17.933Z",
+      "actorReviewCount": 0,
+      "actorReviewRating": 0,
+      "bookmarkCount": 0,
+      "publicActorRunStats30Days": {
+        "ABORTED": 0,
+        "FAILED": 0,
+        "SUCCEEDED": 9,
+        "TIMED-OUT": 0,
+        "TOTAL": 9
+      }
+    },
+    "versions": [
+      {
+        "versionNumber": "0.1",
+        "sourceType": "SOURCE_FILES",
+        "buildTag": "latest"
+      }
+    ],
+    "defaultRunOptions": {
+      "build": "latest",
+      "timeoutSecs": 3600,
+      "memoryMbytes": 256
+    },
+    "exampleRunInput": {
+      "body": "{\"searchQueries\": [\"bike\"], \"location\": \"New York, NY\", \"maxResultsPerQuery\": 24}",
+      "contentType": "application/json"
+    },
+    "categories": [
+      "ECOMMERCE",
+      "SOCIAL_MEDIA",
+      "REAL_ESTATE"
+    ],
+    "isDeprecated": false,
+    "title": "Facebook Marketplace Search API - Real-Time Listings by City",
+    "pictureUrl": "https://apify-image-uploads-prod.s3.us-east-1.amazonaws.com/0n2OrQXK4MMaTOkOr-actor-oxoqoZnfRRk2sKjK5-zHGuIIYgWb-facebook-marketplace-search-api.png",
+    "seoTitle": "Facebook Marketplace Search API - Listings by City, No Login",
+    "seoDescription": "Facebook Marketplace API: search listings by keyword, category and city in one HTTP request. Price, photos, place, date listed, vehicle and property details. MCP ready.",
+    "pricingInfos": [
+      {
+        "pricingModel": "PAY_PER_EVENT",
+        "minimalMaxTotalChargeUsd": null,
+        "pricingPerEvent": {
+          "actorChargeEvents": {
+            "listing": {
+              "eventTitle": "Listing scraped",
+              "eventDescription": "Charged once per Facebook Marketplace listing returned after your filters (over HTTP: per listing in the response; in a batch run: per listing written to the dataset). A search that returns no listing is not charged. No start fee.",
+              "isOneTimeEvent": false,
+              "isPrimaryEvent": true,
+              "eventPriceUsd": 0.0004
+            },
+            "listing-details": {
+              "eventTitle": "Listing details",
+              "eventDescription": "Charged once per returned listing that received details when 'Include listing details' is on: full description, every photo, condition and attributes, exact coordinates and distance, vehicle and property data.",
+              "isOneTimeEvent": false,
+              "isPrimaryEvent": false,
+              "eventPriceUsd": 0.0008
+            }
+          }
+        },
+        "startedAt": "2026-11-18T17:44:44.000Z",
+        "createdAt": "2026-11-18T17:44:46.619Z",
+        "apifyMarginPercentage": 0.2
+      }
+    ],
+    "notice": "NONE",
+    "isCritical": false,
+    "isGeneric": false,
+    "hasNoDataset": false,
+    "isSourceCodeHidden": true,
+    "actorStandby": {
+      "isEnabled": true,
+      "disableStandbyFieldsOverride": false,
+      "tenancy": "MULTI_TENANT",
+      "maxRequestsPerActorRun": 4,
+      "desiredRequestsPerActorRun": 2,
+      "idleTimeoutSecs": 10,
+      "build": "latest",
+      "memoryMbytes": 256,
+      "shouldPassActorInput": false
+    },
+    "standbyUrl": "https://topapi--facebook-marketplace-search-api.apify.actor",
+    "actorPermissionLevel": "LIMITED_PERMISSIONS",
+    "readmeSummary": "## Facebook Marketplace Search API\n\nPerforms targeted searches of Facebook Marketplace and returns structured listing data via a single HTTP request: keyword or category searches around a place (city name, postal code, coordinates or Marketplace URL), with filters for price range, item condition, recency, keyword inclusion/exclusion, radius and sort order. Operates as a Server Actor and as an API tool for AI agents and automation platforms; supports pagination via an opaque cursor and an optional listing-details add‑on that fetches full listing pages. Outputs include listing metadata (title, pricing and discount information, currency), location metadata (city/state and, when requested, exact coordinates and distance), photos (main photo plus optional all-photo set), category and timestamps, status flags (sold/pending, delivery types), raw Marketplace fields, and rich domain blocks for vehicles and properties (specifications such as year/make/model/mileage and property attributes such as beds/baths/address and mode-specific scores). Photo URLs are delivered as signed CDN links; listing-details reads are performed per listing.\n\n## Use cases\n\n- Single-request Marketplace searches by keyword or category around a city or coordinates for rapid listing retrieval.\n- Filtered and sorted discovery: price filtering, condition filtering, recency filtering, keyword inclusion/exclusion, and sorting by newest/price/distance.\n- Enrichment of results with full listing pages to obtain descriptions, all photos, exact coordinates, and domain-specific attributes for vehicles and real estate.\n- Integration with AI agents as a searchable tool for on-demand Marketplace queries and compact responses for models.\n- Embedding as an HTTP step in automation workflows (one-request searches within no-code/low-code tools).\n- Category browsing and feed-style retrieval (e.g., vehicles, rentals, furniture, free items) and using a Marketplace URL to reproduce browser-built searches.\n- Batch monitoring and scheduled runs for use cases such as price-drop alerts and large-scale listing collection via repeated searches with pagination.",
+    "deploymentKey": "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQCra3c71hpNv20+H1TozllbAQIO5xd9kfLdSzAZBGTBPmM3CrmjAweVzaodg4UqKEh8yAaM+iYpvhY38R3J1TxY4cuNF+4Pwpj21PLzxbPzYPtwOSYk1MABu2MM5O3JUEtSF3nHzvmsJs50bv5PtecPqxjEi4jlxKQsDk44R6A6LV7+hxVzP1q3zZtvI+Obfl2eESttQOxy4pk3ZDZ7Gy+kbJi/9e5iUSRByiTHwn/YHcsjg8fHeBbq3A89HCuz5u3fsKMnHnDYSGOUilOZKUOQn1CHL2QF4fX5uAR6p7H9CXv3OmQ845t9xv+sRd3/dJ8Bd55iU1889nkq2SrWXQWl8bzR9PGjfT9WVuJaWdtIfV9YfHlfvqEznOyTakcTnRL0Rb1jlh0llWFcYe4q8D4dNU5xdL+RfVnENgEDx81JFOStVIYi7chjW1uFammIsp2xa+i9uLy0RU16Z+b0PbjlzGXvS8wuNoDVXDteMlAV20Nuc0zguvJMW1HJfzWQ+4JR/x36Q+IQjVsWLt7bHEMKfNoZV0+VbhH6Li0F1N27MzD1XlGCyl4rvmBvko/aqRtDo8s/EzU3amV5nOHOGzNX1vo8Rvs3c0zQ+wfePD0iWU0y3Udp/2Eaw86pfS41hYL4uNWYsW5r3jkDXjLTZhbbfFQVhbUkO9UaH/678HWHKQ== \n"
+  }
+}

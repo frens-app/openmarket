@@ -5,6 +5,16 @@ the rules about what it may never carry. `apps/ios/Sources/Support/Analytics.swi
 is the code; this is the plain-English version, and the two are meant to be read
 together — the enum is the list, this file is why each entry is on it.
 
+### Sharing PostHog with the MCP
+
+Use the same production project for iOS and the optional
+[MCP events](../apps/mcp/README.md#search-filtering-and-analytics).
+Keep development traffic in the development project or disable collection.
+Before enabling production capture, scope iOS active-user and retention
+reports to iOS events. Each `mcp_*` event has its own random ID, so counting
+distinct IDs across all events would inflate user counts. Measure MCP usage
+with event totals filtered to `surface = mcp` and `is_smoke = false`.
+
 ## §1 What this is not
 
 Two things measure this app and they answer different questions.

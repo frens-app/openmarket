@@ -1,0 +1,144 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "# Actor information\n## [Facebook Marketplace Scraper](https://apify.com/apify/facebook-marketplace-scraper) (`apify/facebook-marketplace-scraper`)\n- **URL:** https://apify.com/apify/facebook-marketplace-scraper\n- **[Pricing](https://apify.com/apify/facebook-marketplace-scraper/pricing):** This Actor is paid per event:\n  - **Listing**: Each listing written to the dataset. (FREE: $0.0062, BRONZE: $0.005, SILVER: $0.0038, GOLD: $0.0026, PLATINUM: $0.0015, DIAMOND: $0.0008 per event)\n  - **Add-on: Listing details**: Extra cost per detailed listing scraped. (FREE: $0.0062, BRONZE: $0.005, SILVER: $0.0038, GOLD: $0.0026, PLATINUM: $0.0015, DIAMOND: $0.0008 per event)\n- **Stats:** 13,258 total users, 1,124 monthly users"
+    },
+    {
+      "type": "text",
+      "text": "# [Input schema](https://apify.com/apify/facebook-marketplace-scraper/input)\n```json\n{\"title\":\"Input schema for the empty project actor.\",\"description\":\"This scraper will get listings from Facebook Marketplace website\",\"type\":\"object\",\"schemaVersion\":1,\"properties\":{\"startUrls\":{\"title\":\"Facebook Marketplace URL you want to scrape\",\"description\":\"This lets you tell the scraper where to start. You can enter Facebook Marketplace URLs one by one. You can also link to or upload a text file with a list of URLs.\",\"type\":\"array\",\"prefill\":[{\"url\":\"https://www.facebook.com/marketplace/prague/home-improvements\"},{\"url\":\"https://www.facebook.com/marketplace/prague/search/?query=apartment\"}]},\"resultsLimit\":{\"title\":\"✍️ Number of listings\",\"description\":\"Select the number of listings you want to scrape. If this limit is not set, as many results as possible will be returned.\",\"type\":\"integer\",\"prefill\":20},\"includeListingDetails\":{\"title\":\"$ Add Listing Details\",\"description\":\"If enabled, extra details are scraped for each listing. This includes description, location coordinates, time stamp, listing attributes, and more.\",\"type\":\"boolean\",\"default\":false}},\"required\":[\"startUrls\"]}\n```"
+    },
+    {
+      "type": "text",
+      "text": "Actor 'apify/facebook-marketplace-scraper' has no server interface."
+    },
+    {
+      "type": "text",
+      "text": "This Actor is not exposed as a tool and cannot be run in this configuration. To use it,\ncreate your own Apify MCP server configuration at https://mcp.apify.com and add it to your agent."
+    }
+  ],
+  "structuredContent": {
+    "actorInfo": {
+      "title": "Facebook Marketplace Scraper",
+      "url": "https://apify.com/apify/facebook-marketplace-scraper",
+      "id": "U5DUNxhH3qKt5PnCf",
+      "fullName": "apify/facebook-marketplace-scraper",
+      "pictureUrl": "https://images.apifyusercontent.com/TsAaqDenFw93J7P3eN07ei98_lVt6wnQa5gmXYMAKQ0/rs:fill:76:76/cb:1/aHR0cHM6Ly9hcGlmeS1pbWFnZS11cGxvYWRzLXByb2QuczMudXMtZWFzdC0xLmFtYXpvbmF3cy5jb20vVTVEVU54aEgzcUt0NVBuQ2YvWlhHdTRMQlNHRUtUYzd0ZGUtRmFjZWJvb2tfTWFya2V0cGxhY2VfU2NyYXBlci5wbmc.webp",
+      "developer": {
+        "username": "",
+        "isOfficialApify": false,
+        "url": ""
+      },
+      "description": "",
+      "categories": [],
+      "pricing": {
+        "model": "PAY_PER_EVENT",
+        "userTier": "FREE",
+        "events": [
+          {
+            "title": "Listing",
+            "description": "Each listing written to the dataset.",
+            "tieredPricing": [
+              {
+                "tier": "FREE",
+                "priceUsd": 0.0062
+              },
+              {
+                "tier": "BRONZE",
+                "priceUsd": 0.005
+              },
+              {
+                "tier": "SILVER",
+                "priceUsd": 0.0038
+              },
+              {
+                "tier": "GOLD",
+                "priceUsd": 0.0026
+              },
+              {
+                "tier": "PLATINUM",
+                "priceUsd": 0.0015
+              },
+              {
+                "tier": "DIAMOND",
+                "priceUsd": 0.0008
+              }
+            ]
+          },
+          {
+            "title": "Add-on: Listing details",
+            "description": "Extra cost per detailed listing scraped.",
+            "tieredPricing": [
+              {
+                "tier": "FREE",
+                "priceUsd": 0.0062
+              },
+              {
+                "tier": "BRONZE",
+                "priceUsd": 0.005
+              },
+              {
+                "tier": "SILVER",
+                "priceUsd": 0.0038
+              },
+              {
+                "tier": "GOLD",
+                "priceUsd": 0.0026
+              },
+              {
+                "tier": "PLATINUM",
+                "priceUsd": 0.0015
+              },
+              {
+                "tier": "DIAMOND",
+                "priceUsd": 0.0008
+              }
+            ]
+          }
+        ]
+      },
+      "stats": {
+        "totalUsers": 13258,
+        "monthlyUsers": 1124
+      },
+      "isDeprecated": false
+    },
+    "inputSchema": {
+      "title": "Input schema for the empty project actor.",
+      "description": "This scraper will get listings from Facebook Marketplace website",
+      "type": "object",
+      "schemaVersion": 1,
+      "properties": {
+        "startUrls": {
+          "title": "Facebook Marketplace URL you want to scrape",
+          "description": "This lets you tell the scraper where to start. You can enter Facebook Marketplace URLs one by one. You can also link to or upload a text file with a list of URLs.",
+          "type": "array",
+          "prefill": [
+            {
+              "url": "https://www.facebook.com/marketplace/prague/home-improvements"
+            },
+            {
+              "url": "https://www.facebook.com/marketplace/prague/search/?query=apartment"
+            }
+          ]
+        },
+        "resultsLimit": {
+          "title": "✍️ Number of listings",
+          "description": "Select the number of listings you want to scrape. If this limit is not set, as many results as possible will be returned.",
+          "type": "integer",
+          "prefill": 20
+        },
+        "includeListingDetails": {
+          "title": "$ Add Listing Details",
+          "description": "If enabled, extra details are scraped for each listing. This includes description, location coordinates, time stamp, listing attributes, and more.",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "startUrls"
+      ]
+    }
+  },
+  "isError": false
+}

@@ -1,0 +1,19 @@
+=== RUN   TestAuditFeeds
+    competitor_replay_test.go:55: feed=replay c2c=15 b2c=0
+    competitor_replay_test.go:75: feed=replay rows=15 more=true points=0 descriptions=0 city=15 keyword_pass=15 error=<nil>
+    competitor_replay_test.go:55: feed=withheld c2c=15 b2c=0
+    competitor_replay_test.go:75: feed=withheld rows=0 more=true points=0 descriptions=0 city=0 keyword_pass=0 error=<nil>
+    competitor_replay_test.go:78: provider rows=0 stop=source_page_limit error=<nil>
+--- PASS: TestAuditFeeds (0.00s)
+=== RUN   TestAuditRadius
+    competitor_replay_test.go:205: order=source center=competitor_city limit=3 scanned=7 details=7 outside=4 kept=3 identical=true
+    competitor_replay_test.go:205: order=source center=competitor_city limit=10 scanned=14 details=14 outside=5 kept=9 identical=true
+    competitor_replay_test.go:205: order=source center=requested_point limit=3 scanned=14 details=14 outside=13 kept=1 identical=true
+    competitor_replay_test.go:205: order=source center=requested_point limit=10 scanned=14 details=14 outside=13 kept=1 identical=true
+    competitor_replay_test.go:205: order=city_first center=competitor_city limit=3 scanned=3 details=3 outside=0 kept=3 identical=true
+    competitor_replay_test.go:205: order=city_first center=competitor_city limit=10 scanned=14 details=14 outside=5 kept=9 identical=true
+    competitor_replay_test.go:205: order=city_first center=requested_point limit=3 scanned=14 details=14 outside=13 kept=1 identical=true
+    competitor_replay_test.go:205: order=city_first center=requested_point limit=10 scanned=14 details=14 outside=13 kept=1 identical=true
+--- PASS: TestAuditRadius (0.01s)
+PASS
+ok  	frens.lol/openmarket/mcp/internal/marketplace	0.359s
