@@ -178,6 +178,22 @@ its requests with `X-OpenMarket-Smoke: 1`. This is a self-reported label.
 Requests rejected before tool dispatch, including disallowed browser origins,
 generate no event.
 
+### Diagnosing throttling
+
+Failed tool events include `retry_after_seconds` when available. For failures in
+the Facebook request path, look at `upstream_operation`, `cooldown_hit`,
+`upstream_http_status`, `graphql_error_code` and `connection_reused`.
+Fields without an observation are omitted. A local cooldown means this attempt
+stopped before sending a request. A 200 response can still contain a GraphQL
+rejection. Search, location and listing detail operations can fail independently.
+
+Use Railway's `facebook_request` logs for the denominator, since several tool
+calls can share a lookup. Group actual responses (`http_status > 0`) by
+`operation` and `connection_reused`, then compare the fraction with
+`outcome = upstream_throttled`. Track network failures separately.
+Connection reuse describes the HTTP transport. It cannot identify an exit IP.
+See the [proxy experiment](DEPLOYMENT.md#connection-reuse-and-search-throttling).
+
 ### Search response time
 
 Measure server latency with `response_ms`. The clock starts when the service

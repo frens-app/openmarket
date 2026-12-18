@@ -4,7 +4,44 @@
 
 The new build accepts anonymous calls on every hostname. Verify the provider's
 proxy spending cap before deploying. See [rollout instructions](README.md#deployment-and-operations).
-The measurements below describe older private builds that required a bearer key.
+The December 17 and earlier measurements used private builds with a bearer key.
+
+## Connection reuse and search throttling
+
+December 18, 2026, production revision `1ac3de5`. Between 22:32 and 22:35 UTC,
+three consecutive search-page operations returned HTTP 200 with a GraphQL
+throttling signal. The second and third followed 72 and 87 seconds later.
+All reached the upstream service. None reached listing verification. The
+production log omitted numeric error codes and connection reuse at the time,
+so it cannot establish why the provider throttled those particular calls.
+Only the third request was a controlled reproduction. We do not log user queries.
+
+A later local page-only test through the same proxy configuration succeeded.
+The unchanged production service then completed a controlled 25-mile San
+Francisco plant search at 22:40 UTC. One page and 13 detail reads took
+14.15 seconds from the client and transferred 1,395,328 socket bytes. Seven
+listings passed the radius check. Only three mentioned the requested species
+epithet in their title or description. The other four passed the shared
+keyword test. Treat relevance and retrieval failures separately.
+
+We also measured three pairs of small HTTPS requests with the Go proxy
+transport against the IP check in [DataImpulse's protocol examples](https://docs.dataimpulse.com/proxies/protocols).
+Each pair began on a new connection. Requests were spaced 15 seconds apart.
+Only route equality was compared in memory. No addresses were recorded.
+
+| Transport | Socket bytes per request | Client time in ms |
+| --- | --- | --- |
+| New connection | 6,140 / 6,142 / 6,162 | 2,067 / 525 / 792 |
+| Reused connection | 190 / 192 / 190 | 419 / 130 / 401 |
+
+Each pair shared an exit address. The three pairs differed. This verifies
+connection reuse on the test service only. It does not establish that the
+failed searches used the same exit or that switching exits improves results.
+The observed mean difference was 5,957 bytes per extra connection. Applying
+that estimate to 13 additional connections would add about 77 KB (5.6%) to
+the measured search. The real handshake and billed traffic can differ.
+Keep connection pooling and existing pacing while measuring the failure
+rate for each operation and connection type.
 
 ## December 18, 2026 — HTTP/2 receive window tests
 

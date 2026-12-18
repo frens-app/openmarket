@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"math"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
 	"strconv"
 	"strings"
@@ -61,14 +62,20 @@ func NewFacebook(config FacebookConfig, logger *slog.Logger) *Facebook {
 	return f
 }
 
+// Caller holds f.mu. Recheck the actual deadline after a queued wait too.
+func (f *Facebook) cooldownLocked(now time.Time) error {
+	if remaining := f.blockedUntil.Sub(now); remaining > 0 {
+		return &SourceError{f.blockedCode, int(math.Ceil(remaining.Seconds()))}
+	}
+	return nil
+}
+
 func (f *Facebook) wait(ctx context.Context) error {
 	f.mu.Lock()
 	now := time.Now()
-	if now.Before(f.blockedUntil) {
-		seconds := int(time.Until(f.blockedUntil).Seconds()) + 1
-		code := f.blockedCode
+	if err := f.cooldownLocked(now); err != nil {
 		f.mu.Unlock()
-		return &SourceError{code, seconds}
+		return err
 	}
 	start := f.nextRequest
 	if start.Before(now) {
@@ -88,13 +95,8 @@ func (f *Facebook) wait(ctx context.Context) error {
 	case <-timer.C:
 	}
 	f.mu.Lock()
-	blocked := time.Now().Before(f.blockedUntil)
-	code := f.blockedCode
-	f.mu.Unlock()
-	if blocked {
-		return &SourceError{code, 60}
-	}
-	return nil
+	defer f.mu.Unlock()
+	return f.cooldownLocked(time.Now())
 }
 
 func (f *Facebook) block(code string, seconds int) error {
@@ -110,23 +112,45 @@ func (f *Facebook) block(code string, seconds int) error {
 		f.blockedUntil = until
 		f.blockedCode = code
 	}
+	remaining := int(math.Ceil(time.Until(f.blockedUntil).Seconds()))
 	f.mu.Unlock()
-	return &SourceError{code, seconds}
+	return &SourceError{code, remaining}
 }
 
 func (f *Facebook) graph(ctx context.Context, operation, document string, variables object) (root object, err error) {
 	started := time.Now()
-	statusCode := 0
+	statusCode, graphCode := 0, 0
+	var cooldown bool
+	var reused atomic.Pointer[bool]
 	defer func() {
 		code := "ok"
+		conn := reused.Load()
 		if err != nil {
 			code = ErrorCode(err)
+			err = &requestFailure{cause: err, operation: operation, status: statusCode, graphCode: graphCode, cooldown: cooldown, reused: conn}
 		}
-		f.logger.Info("facebook_request", "operation", operation, "outcome", code, "http_status", statusCode, "duration_ms", time.Since(started).Milliseconds(), "proxy_bytes_total", f.proxyBytes.Load())
+		attrs := []slog.Attr{
+			slog.String("operation", operation), slog.String("outcome", code),
+			slog.Int("http_status", statusCode), slog.Bool("cooldown_hit", cooldown),
+			slog.Int64("duration_ms", time.Since(started).Milliseconds()), slog.Int64("proxy_bytes_total", f.proxyBytes.Load()),
+		}
+		if graphCode > 0 {
+			attrs = append(attrs, slog.Int("graphql_error_code", graphCode))
+		}
+		if conn != nil {
+			attrs = append(attrs, slog.Bool("connection_reused", *conn))
+		}
+		f.logger.LogAttrs(ctx, slog.LevelInfo, "facebook_request", attrs...)
 	}()
 	if err = f.wait(ctx); err != nil {
+		cooldown = ErrorCode(err) == "upstream_throttled" || ErrorCode(err) == "upstream_access_denied"
 		return nil, err
 	}
+	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{GotConn: func(info httptrace.GotConnInfo) {
+		// Retain only a boolean, never the underlying connection or peer.
+		flag := info.Reused
+		reused.Store(&flag)
+	}})
 	b, err := json.Marshal(variables)
 	if err != nil {
 		return nil, err
@@ -172,7 +196,7 @@ func (f *Facebook) graph(ctx context.Context, operation, document string, variab
 	if err != nil {
 		return nil, err
 	}
-	root, err = decodeGraph(data)
+	root, err = decodeGraphWithCode(data, &graphCode)
 	if ErrorCode(err) == "upstream_throttled" {
 		return nil, f.block("upstream_throttled", 60)
 	}
@@ -207,6 +231,11 @@ func readGraphBody(resp *http.Response) ([]byte, error) {
 }
 
 func decodeGraph(data []byte) (object, error) {
+	var code int
+	return decodeGraphWithCode(data, &code)
+}
+
+func decodeGraphWithCode(data []byte, graphCode *int) (object, error) {
 	data = bytes.TrimSpace(data)
 	data = bytes.TrimPrefix(data, []byte("for (;;);"))
 	// A single successful record is common. Unmarshal validates the entire
@@ -234,9 +263,9 @@ func decodeGraph(data []byte) (object, error) {
 			return nil, &SourceError{"upstream_invalid_response", 0}
 		}
 		if record["error"] != nil || len(array(record["errors"])) > 0 {
-			b, _ := json.Marshal(record["errors"])
-			message := strings.ToLower(string(b) + fmt.Sprint(record["error"]))
-			if strings.Contains(message, "rate limit") || strings.Contains(message, "too many requests") || strings.Contains(message, "temporarily blocked") {
+			code, throttled := graphFailure(record)
+			*graphCode = code
+			if throttled {
 				return nil, &SourceError{"upstream_throttled", 60}
 			}
 			return nil, &SourceError{"upstream_invalid_response", 0}

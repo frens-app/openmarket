@@ -67,7 +67,7 @@ func New(providers map[string]marketplace.Provider, logger *slog.Logger, capture
 		}
 		release, err := admit()
 		if err != nil {
-			record(ctx, req, "mcp_search_failed", name, marketplace.ErrorCode(err), started, map[string]any{})
+			record(ctx, req, "mcp_search_failed", name, marketplace.ErrorCode(err), started, marketplace.FailureMetrics(err))
 			return nil, SearchOutput{}, err
 		}
 		defer release()
@@ -75,7 +75,7 @@ func New(providers map[string]marketplace.Provider, logger *slog.Logger, capture
 		defer cancel()
 		result, err := p.Search(ctx, args.SearchInput)
 		if err != nil {
-			record(ctx, req, "mcp_search_failed", name, marketplace.ErrorCode(err), started, map[string]any{})
+			record(ctx, req, "mcp_search_failed", name, marketplace.ErrorCode(err), started, marketplace.FailureMetrics(err))
 			return nil, SearchOutput{}, err
 		}
 		out := searchOutput(name, args.SearchInput, result)
@@ -94,7 +94,7 @@ func New(providers map[string]marketplace.Provider, logger *slog.Logger, capture
 		}
 		release, err := admit()
 		if err != nil {
-			record(ctx, req, "mcp_listing_failed", name, marketplace.ErrorCode(err), started, map[string]any{})
+			record(ctx, req, "mcp_listing_failed", name, marketplace.ErrorCode(err), started, marketplace.FailureMetrics(err))
 			return nil, DetailOutput{}, err
 		}
 		defer release()
@@ -107,7 +107,7 @@ func New(providers map[string]marketplace.Provider, logger *slog.Logger, capture
 		} else if result.PhotoWarning != nil {
 			code = "partial_photos_" + result.PhotoWarning.Code
 		}
-		record(ctx, req, event, name, code, started, map[string]any{})
+		record(ctx, req, event, name, code, started, marketplace.FailureMetrics(err))
 		return nil, DetailOutput{name, result}, err
 	})
 	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return s }, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true, MaxRequestBodyBytes: 16 << 10})

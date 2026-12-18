@@ -151,7 +151,7 @@ func TestAnonymousMCPHTTP(t *testing.T) {
 	if err != nil || json.Unmarshal(raw, &detail) != nil || detail.Listing.Title != "Desk" || detail.Listing.PhotoWarning == nil || detail.Listing.PhotoWarning.RetryAfterSeconds != 120 {
 		t.Fatalf("missing partial detail or photo warning: %s", raw)
 	}
-	if failed := <-events; failed.name != "mcp_listing_failed" || failed.props["outcome"] != "upstream_throttled" {
+	if failed := <-events; failed.name != "mcp_listing_failed" || failed.props["outcome"] != "upstream_throttled" || failed.props["retry_after_seconds"] != 60 {
 		t.Fatalf("missing listing failure: %+v", failed)
 	}
 	if partial := <-events; partial.name != "mcp_listing_retrieved" || partial.props["outcome"] != "partial_photos_upstream_throttled" {
