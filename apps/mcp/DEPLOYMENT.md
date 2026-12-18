@@ -1,4 +1,10 @@
-# Openmarket MCP private alpha
+# Openmarket MCP deployment history
+
+## Public release changes
+
+The new build accepts anonymous calls on every hostname. Verify the provider's
+proxy spending cap before deploying. See [rollout instructions](README.md#deployment-and-operations).
+The measurements below describe older private builds that required a bearer key.
 
 ## December 18, 2026 — HTTP/2 receive window tests
 

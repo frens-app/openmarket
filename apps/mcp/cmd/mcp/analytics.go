@@ -47,7 +47,7 @@ func newAnalytics(token, region string, logger *slog.Logger) (server.Capture, fu
 func posthogCapture(client posthog.Client, logger *slog.Logger) server.Capture {
 	return func(event string, props map[string]any) {
 		// This stateless service counts events. Never infer a person from the
-		// API key, IP, user agent, search inputs or an iOS account.
+		// IP, user agent, search inputs or an iOS account.
 		props["$process_person_profile"] = false
 		if err := client.Enqueue(posthog.Capture{Event: event, DistinctId: "mcp-" + rand.Text(), Properties: props}); err != nil {
 			logger.Warn("mcp_analytics_enqueue_failed", "event", event)

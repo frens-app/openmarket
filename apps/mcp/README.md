@@ -16,25 +16,26 @@ If the agent lacks a search center, it should ask for a city or a point the
 user chooses. Results should show the center used, approximate distances,
 prices, listing links and any limits on coverage. Keep radius filtering free.
 
-**Private alpha today.** Facebook retrieval is signed out. The Railway MCP
-still requires a private bearer key. The following are goals for public access,
-not features enabled by this deployment.
+**Public access.** Connect a Streamable HTTP client to `/mcp` with
+authentication set to **None**. The planned public URL is
+`https://mcp.openmarket.io/mcp`. Both read-only tools accept anonymous calls.
+Facebook retrieval stays signed out. Remove any alpha bearer header from
+existing client configurations.
 
 - **Make the first search free.** Once someone enables the connector in their
   agent, ordinary searches and listing details should work without an Openmarket
   account, API key, Facebook login, wallet or checkout. Respect the host's
-  consent prompts. Never share the alpha key to achieve this.
+  consent prompts.
 - **Make it easy to find and recommend.** Offer one stable remote MCP URL,
   short setup instructions for Claude, ChatGPT and other compatible clients,
   and an indexable page with example prompts and honest radius limitations.
   Pursue directories where eligible. Publishing a URL alone does not make an
   agent discover or enable a tool.
-- **Subsidize learning within a fixed budget.** Before anonymous access, cap
-  total proxy spend across restarts, alert before exhaustion and bound request
-  bursts. Keep cache reuse and candidate limits. Shared agent hosts can send
-  many users through one IP, so avoid treating an IP as a person. When the
-  budget runs out, serve valid cache hits and return a clear temporary limit
-  for new work. Never report a limit as zero matches or start charging.
+- **Subsidize learning within a fixed budget.** Set a hard spending limit with
+  the proxy provider before deploying and enable low-balance alerts there.
+  The service limits concurrent work and paces upstream requests. Shared
+  agent hosts can send many users through one IP, so avoid treating an IP as
+  a person. A proxy failure produces a tool error without retrying directly.
 - **Measure usefulness and cost together.** Track successful searches, failures,
   radius exclusions, cache hits, latency and proxy bytes per successful search,
   including traffic spent on failures. Use voluntary feedback or aggregate
@@ -174,13 +175,14 @@ All four carry `surface = mcp`, `marketplace`, `tool`, `outcome`, `duration_ms`,
 `response_ms`, `response_status` and `is_smoke`. Filter to `is_smoke = false`
 for usage. The smoke script marks
 its requests with `X-OpenMarket-Smoke: 1`. This is a self-reported label.
-Requests rejected before tool dispatch, including failed auth, generate no event.
+Requests rejected before tool dispatch, including disallowed browser origins,
+generate no event.
 
 ### Search response time
 
 Measure server latency with `response_ms`. The clock starts when the service
 enters the `/mcp` handler and stops after flushing the HTTP response. It includes
-authentication, reading and validating the request, the search, and encoding
+reading and validating the request, the search, and encoding
 and writing the result. The narrower `duration_ms` measures the tool handler
 alone. Both timings go on the same event before analytics delivery. For legacy
 batched calls, each tool shares the full HTTP response time.
@@ -251,15 +253,13 @@ or cross-replica coordination justifies it; key records by `(marketplace, id)`.
 Go 1.26.2 or later:
 
 ```sh
-# Generate MCP_API_KEY with at least 32 random characters; store in .env.local.
-set -a
-. ./.env.local
-set +a
 go run ./cmd/mcp
 ```
 
-`PORT` defaults to 8080. `.env.local` is ignored by git and excluded from the
-Docker image. The server does not load env files automatically.
+`PORT` defaults to 8080. Connect locally at `http://localhost:8080/mcp`.
+The server listens on all interfaces. Limit network access to the port if
+you only want local callers. The server does not load env files automatically.
+`.env.local` is ignored by git and excluded from the Docker image.
 
 For proxied retrieval, set `FACEBOOK_PROXY_URL` to an HTTP or HTTPS proxy URL
 with the login, password, hostname and port. Prefer an HTTPS proxy endpoint
@@ -283,8 +283,8 @@ experiments. Live Go tests share a ten-minute local cooldown. The location,
 window, operation and page probes leave 15 seconds between requests. Keep live tests
 separate from Railway smoke checks and stop on any source throttle.
 
-The smoke script reads the key from its environment or `.env.local`, performs
-protocol initialization, tests city and coordinate searches, independently
+The smoke script connects without credentials, performs protocol
+initialization, tests city and coordinate searches, independently
 recomputes distances, measures a repeated search and reads one listing's photos.
 It prints timings and counts without listing content or credentials.
 
@@ -295,14 +295,16 @@ Dockerfile. Infrastructure settings live in `.railway/railway.ts`; the named
 `openmarket-mcp` partial owns only this service. New Railway services no longer
 read the legacy `railway.toml` format. Run `npm ci --prefix .railway`, then
 `railway config plan --file .railway/railway.ts` before applying configuration.
-Set `MCP_API_KEY` as a service variable. Keep one
-replica initially: request pacing and caches are process-local. No database,
-volume or Facebook secrets are needed. `/health` is a process liveness check;
-it deliberately does not fetch Facebook or claim upstream availability.
+**Before deployment**, verify `FACEBOOK_PROXY_URL` and the provider's spending
+cap. The existing Railway hostname will accept anonymous calls as soon as
+this build goes live, even before the custom domain resolves. The service
+ignores any legacy `MCP_API_KEY`. Retire that variable after the private
+release is no longer needed for rollback. The older build requires it.
 
-Private alpha clients must support the custom authorization header
-`Authorization: Bearer <MCP_API_KEY>`. Keep authentication in place until
-the public access safeguards above are ready.
+Keep one replica initially because request pacing and caches are process-local.
+No database, volume or Facebook secrets are needed. `/health` checks process
+liveness without fetching Facebook. Browser requests with an `Origin` header
+must have the same origin as the MCP endpoint. Native clients may omit it.
 
 Two tool calls can run concurrently. Facebook requests start at least 500 ms
 apart; searches have a 45-second deadline and details 25 seconds. No automatic

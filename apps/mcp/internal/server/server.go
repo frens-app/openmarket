@@ -2,8 +2,6 @@ package server
 
 import (
 	"context"
-	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -31,7 +29,7 @@ type DetailOutput struct {
 
 type Capture func(event string, properties map[string]any)
 
-func New(providers map[string]marketplace.Provider, apiKey string, logger *slog.Logger, capture Capture) http.Handler {
+func New(providers map[string]marketplace.Provider, logger *slog.Logger, capture Capture) http.Handler {
 	names := make([]string, 0, len(providers))
 	for name := range providers {
 		names = append(names, name)
@@ -113,21 +111,12 @@ func New(providers map[string]marketplace.Provider, apiKey string, logger *slog.
 		return nil, DetailOutput{name, result}, err
 	})
 	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return s }, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true, MaxRequestBodyBytes: 16 << 10})
-	keyHash := sha256.Sum256([]byte(apiKey))
-	protected := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	endpoint := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		started := time.Now()
 		w.Header().Set("Cache-Control", "no-store")
 		// Native MCP clients omit Origin. Browser clients must be same-origin.
 		if origin := r.Header.Get("Origin"); origin != "" && origin != "https://"+r.Host && origin != "http://"+r.Host {
 			http.Error(w, "origin not allowed", http.StatusForbidden)
-			return
-		}
-		value := r.Header.Get("Authorization")
-		provided := strings.TrimPrefix(value, "Bearer ")
-		hash := sha256.Sum256([]byte(provided))
-		if apiKey == "" || !strings.HasPrefix(value, "Bearer ") || subtle.ConstantTimeCompare(hash[:], keyHash[:]) != 1 {
-			w.Header().Set("WWW-Authenticate", `Bearer realm="openmarket-mcp"`)
-			http.Error(w, "authentication required", http.StatusUnauthorized)
 			return
 		}
 		var events toolEvents
@@ -136,14 +125,14 @@ func New(providers map[string]marketplace.Provider, apiKey string, logger *slog.
 		events.finish(w, r, started, logger, capture)
 	})
 	mux := http.NewServeMux()
-	mux.Handle("/mcp", protected)
+	mux.Handle("/mcp", endpoint)
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
 	})
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{"name": "Openmarket MCP", "version": "0.1.0", "endpoint": "/mcp", "transport": "streamable-http", "authentication": "Bearer API key (private alpha)", "marketplaces": names, "tools": []string{"search_listings", "get_listing"}})
+		_ = json.NewEncoder(w).Encode(map[string]any{"name": "Openmarket MCP", "version": "0.1.0", "endpoint": "/mcp", "transport": "streamable-http", "authentication": "none", "marketplaces": names, "tools": []string{"search_listings", "get_listing"}})
 	})
 	return mux
 }

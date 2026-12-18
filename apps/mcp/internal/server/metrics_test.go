@@ -35,7 +35,6 @@ func TestSearchResponseTiming(t *testing.T) {
 		t.Run(tc.status, func(t *testing.T) {
 			w := &timedWriter{ResponseRecorder: httptest.NewRecorder(), flushErr: tc.err}
 			req := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(body))
-			req.Header.Set("Authorization", "Bearer fixture")
 			req.Header.Set("Content-Type", "application/json")
 			req.Header.Set("Accept", "application/json, text/event-stream")
 			req.Header.Set("MCP-Protocol-Version", "2025-11-25")
@@ -52,7 +51,7 @@ func TestSearchResponseTiming(t *testing.T) {
 				}
 			}
 			logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-			handler := New(map[string]marketplace.Provider{"facebook": fixtureProvider{}}, "fixture", logger, capture)
+			handler := New(map[string]marketplace.Provider{"facebook": fixtureProvider{}}, logger, capture)
 			handler.ServeHTTP(w, req)
 			if calls != 1 {
 				t.Fatalf("got %d events, HTTP %d: %s", calls, w.Code, w.Body)

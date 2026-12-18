@@ -9,7 +9,6 @@ export default defineRailway(() => project("openmarket", {
     healthcheckTimeout: 30,
     replicas: 1,
     env: {
-      MCP_API_KEY: preserve(),
       FACEBOOK_PROXY_URL: preserve(),
       MCP_POSTHOG_PROJECT_TOKEN: preserve(),
       MCP_POSTHOG_REGION: preserve(),

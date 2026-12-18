@@ -26,10 +26,6 @@ func main() {
 }
 
 func run(logger *slog.Logger) error {
-	key := os.Getenv("MCP_API_KEY")
-	if len(key) < 32 {
-		return fmt.Errorf("MCP_API_KEY must contain at least 32 characters")
-	}
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8080"
@@ -61,7 +57,7 @@ func run(logger *slog.Logger) error {
 	providers := map[string]marketplace.Provider{"facebook": marketplace.NewFacebookProvider(marketplace.NewFacebook(config, logger))}
 	capture, closeAnalytics := newAnalytics(os.Getenv("MCP_POSTHOG_PROJECT_TOKEN"), os.Getenv("MCP_POSTHOG_REGION"), logger)
 	defer closeAnalytics()
-	httpServer := &http.Server{Addr: net.JoinHostPort("", port), Handler: server.New(providers, key, logger, capture), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 55 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}
+	httpServer := &http.Server{Addr: net.JoinHostPort("", port), Handler: server.New(providers, logger, capture), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 55 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	logger.Info("server_started", "port", port, "marketplaces", []string{"facebook"}, "database", false, "analytics_enabled", capture != nil, "facebook_proxy_enabled", config.ProxyURL != nil, "request_interval_ms", config.RequestInterval.Milliseconds())

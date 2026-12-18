@@ -30,16 +30,15 @@ func (fixtureProvider) GetListing(_ context.Context, id string) (marketplace.Lis
 	return marketplace.Listing{}, &marketplace.SourceError{Code: "upstream_throttled", RetryAfterSeconds: 60}
 }
 
-type authTransport struct{ key string }
+type smokeTransport struct{}
 
-func (t authTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+func (smokeTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	r = r.Clone(r.Context())
-	r.Header.Set("Authorization", "Bearer "+t.key)
 	r.Header.Set("X-OpenMarket-Smoke", "1")
 	return http.DefaultTransport.RoundTrip(r)
 }
-func TestMCPHTTP(t *testing.T) {
-	const key = "test-key-abcdefghijklmnopqrstuvwxyz"
+
+func TestAnonymousMCPHTTP(t *testing.T) {
 	type event struct {
 		name  string
 		props map[string]any
@@ -53,18 +52,22 @@ func TestMCPHTTP(t *testing.T) {
 		}
 		events <- event{name, props}
 	}
-	ts := httptest.NewServer(New(map[string]marketplace.Provider{"facebook": fixtureProvider{}}, key, slog.New(slog.NewTextHandler(io.Discard, nil)), capture))
+	ts := httptest.NewServer(New(map[string]marketplace.Provider{"facebook": fixtureProvider{}}, slog.New(slog.NewTextHandler(io.Discard, nil)), capture))
 	defer ts.Close()
-	r, err := http.Post(ts.URL+"/mcp", "application/json", nil)
+	r, err := http.Get(ts.URL + "/")
 	if err != nil {
 		t.Fatal(err)
 	}
+	var info struct {
+		Authentication string `json:"authentication"`
+		Endpoint       string `json:"endpoint"`
+	}
+	err = json.NewDecoder(r.Body).Decode(&info)
 	r.Body.Close()
-	if r.StatusCode != 401 {
-		t.Fatalf("unauthenticated: %d", r.StatusCode)
+	if err != nil || r.StatusCode != http.StatusOK || info.Authentication != "none" || info.Endpoint != "/mcp" {
+		t.Fatalf("public endpoint metadata: %+v %v", info, err)
 	}
 	req, _ := http.NewRequest("POST", ts.URL+"/mcp", nil)
-	req.Header.Set("Authorization", "Bearer "+key)
 	req.Header.Set("Origin", "https://untrusted.example")
 	r, err = http.DefaultClient.Do(req)
 	if err != nil {
@@ -77,7 +80,7 @@ func TestMCPHTTP(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	c := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil)
-	session, err := c.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: ts.URL + "/mcp", HTTPClient: &http.Client{Transport: authTransport{key}}, DisableStandaloneSSE: true}, nil)
+	session, err := c.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: ts.URL + "/mcp", HTTPClient: &http.Client{Transport: smokeTransport{}}, DisableStandaloneSSE: true}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

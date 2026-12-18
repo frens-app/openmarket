@@ -1,10 +1,8 @@
 """Run a small live MCP check. Usage: python3 scripts/smoke.py https://HOST/mcp.
-Reads MCP_API_KEY from the environment or ../.env.local; never prints the key.
+Connects anonymously without reading credentials or local environment files.
 """
 import json
 import math
-import os
-from pathlib import Path
 import sys
 import time
 from urllib.parse import urlsplit
@@ -16,12 +14,6 @@ local_http = url.scheme == 'http' and url.hostname in {'localhost', '127.0.0.1',
 if not url.hostname or url.username is not None or (url.scheme != 'https' and not local_http):
     sys.exit('Use HTTPS for the MCP endpoint or HTTP on loopback only.')
 
-key = os.environ.get('MCP_API_KEY')
-if not key:
-    for line in (Path(__file__).resolve().parents[1] / '.env.local').read_text().splitlines():
-        if line.startswith('MCP_API_KEY='):
-            key = line.split('=', 1)[1]
-assert key, 'MCP_API_KEY required'
 serial = 0
 protocol = '2025-11-25'
 def rpc(method, params):
@@ -33,7 +25,6 @@ def rpc(method, params):
         'X-OpenMarket-Smoke': '1', 'Content-Type': 'application/json',
         'Accept': 'application/json, text/event-stream', 'MCP-Protocol-Version': protocol,
     })
-    request.add_unredirected_header('Authorization', 'Bearer ' + key)
     start = time.monotonic()
     with urllib.request.urlopen(request, timeout=60) as response:
         value = json.load(response)
