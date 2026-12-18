@@ -52,19 +52,41 @@ func (c *cache[T]) get(ctx context.Context, key string, fetch func(context.Conte
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if f.err == nil {
-		if len(c.entries) >= c.max {
-			var oldest string
-			var expires time.Time
-			for k, v := range c.entries {
-				if expires.IsZero() || v.expires.Before(expires) {
-					oldest, expires = k, v.expires
-				}
-			}
-			delete(c.entries, oldest)
-		}
-		c.entries[key] = cacheEntry[T]{f.value, time.Now().Add(c.ttl)}
+		c.storeLocked(key, f.value, time.Now().Add(c.ttl))
 	}
 	delete(c.flights, key)
 	close(f.done)
 	return f.value, f.err
+}
+
+func (c *cache[T]) storeLocked(key string, value T, expiry time.Time) {
+	if _, exists := c.entries[key]; !exists && len(c.entries) >= c.max {
+		var oldest string
+		var expires time.Time
+		for k, v := range c.entries {
+			if expires.IsZero() || v.expires.Before(expires) {
+				oldest, expires = k, v.expires
+			}
+		}
+		delete(c.entries, oldest)
+	}
+	c.entries[key] = cacheEntry[T]{value, expiry}
+}
+
+// An observation supplied by another operation keeps its original age.
+// Replaying a cached detail must not replace a newer feed observation.
+func (c *cache[T]) observe(key string, value T, observed time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	expiry := observed.Add(c.ttl)
+	if expiry.After(c.entries[key].expires) && time.Now().Before(expiry) {
+		c.storeLocked(key, value, expiry)
+	}
+}
+
+func (c *cache[T]) lookup(key string) (T, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	hit, ok := c.entries[key]
+	return hit.value, ok && time.Now().Before(hit.expires)
 }

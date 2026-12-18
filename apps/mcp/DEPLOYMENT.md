@@ -1,5 +1,42 @@
 # Openmarket MCP private alpha
 
+## December 17, 2026 — local location and filtering tests
+
+These are branch tests. The Railway measurements below predate this change.
+The local mock feed mixed 14 items, including unavailable, irrelevant and
+over-budget listings. The service inspected 12, excluded eight before location
+checks, used two feed points and requested two details. Two of those four
+points were outside the radius. It returned the two matches and stopped.
+
+The signed-out local `desk` search near San Francisco Civic Center returned 15
+listings and zero points. All 15 passed the keyword, availability and shipping
+checks in this sample. There was no price constraint. A compressed search
+response was 7,596 bytes. Two compressed detail responses were 112,460 and
+112,704 bytes. In memory, parsing the matching target ID and location consumed
+6,536 and 6,646 compressed bytes, respectively.
+
+We then measured one listing twice over a warm direct HTTP/2 connection.
+Both responses yielded the same point. The client socket counter includes
+requests, responses and TLS overhead in both directions.
+
+| Read strategy | Bytes at completion | Bytes after another second |
+| --- | ---: | ---: |
+| Full response | 119,278 | Unmeasured |
+| Close on matching ID and point | 76,642 | 119,882 |
+
+Data continued arriving after close. This pair showed no bandwidth savings
+from early close. It also cannot establish proxy billing or typical latency.
+Production keeps full decoding so later errors and patches are honored.
+The earlier [batch attempt](../../tools/probe/mcp-reliability/2026-12-03/README.md)
+failed. No smaller location-only operation has been verified.
+
+For an opt-in direct check from `apps/mcp`, run
+`MCP_LOCATION_PROBE=1 go test ./internal/marketplace -run '^TestLocationProbe$' -count=1 -v`.
+Use `MCP_LOCATION_PROBE=compare` to compare a full read with early close
+on the same listing. Either mode makes one feed request and at most two
+detail requests. The probe uses the default HTTP transport without
+`FACEBOOK_PROXY_URL` and logs aggregate measurements only.
+
 ## December 17, 2026 — DataImpulse trial on Railway
 
 The [Railway deployment](https://railway.com/project/89a3d084-cf52-4059-8a62-f47c1926c883/service/cece0944-29f9-46fa-bb3c-56c476a82b8d?id=f390aff2-fbdd-47cd-8e33-b1eb22add7f7)

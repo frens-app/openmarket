@@ -80,9 +80,22 @@ responses are always kilometers; prices retain the source listing currency.
 
 Facebook accepts whole kilometers for candidate searches. We round up at that
 step only. A two-mile request searches a 4 km circle and filters the results
-at exactly 3.218688 km. We request local pickup
-candidates, fetch each candidate's approximate coordinates from its detail,
-and apply a great-circle distance check ourselves. Unknown coordinates and
+at exactly 3.218688 km. We request local pickup candidates and check feed
+data before spending a detail request. We skip sold, pending, hidden and
+inactive listings, prices outside inclusive bounds (including missing prices
+when a bound is set), and explicit shipping-only offers. A listing with
+unknown delivery options stays eligible.
+
+We look for at least one product keyword in the feed title or description
+after ignoring common filler words. This accepts partial matches and a few
+common synonyms. It can miss alternate names or include related accessories.
+Each excluded candidate counts once, under the first applicable reason.
+`shipping_excluded` and `relevance_excluded` report these additional filters.
+
+For the remaining candidates, use the feed point if present, then a cached
+point, then a detail lookup. Request at most three candidates concurrently,
+bounded by the remaining result count. Continue if a candidate fails the
+great-circle distance check. Unknown coordinates and
 outside-radius results are excluded and counted separately. Published points
 are approximate: this cannot guarantee the actual pickup address is inside the
 circle. Do not advertise exact pickup distance.
@@ -91,8 +104,8 @@ The alpha scans at most one source page (24 candidates) and may stop early once
 it fills the requested limit. Returned results are sorted by distance among the
 candidates examined, not guaranteed to be the nearest items on Facebook.
 `candidates_scanned`, exclusion counts, `more_candidates`, `stop_reason` and
-warnings make coverage explicit. Keyword relevance remains Facebook's matching;
-semantic ranking and pagination are future work. Source failures return MCP tool
+warnings make coverage explicit. Semantic ranking and pagination are future work.
+Source failures return MCP tool
 errors, never an empty successful search. Listing text is untrusted seller content.
 
 ## Retrieval and future marketplaces
@@ -120,8 +133,9 @@ No database is necessary for the experiment. Bounded in-memory caches hold:
 | City centers | 24 hours | 256 |
 
 Concurrent identical cache lookups share work; failures are not cached.
-Observation timestamps expose freshness. Coordinates can be reused across
-queries without preserving old prices for an hour. Restarting loses all caches.
+Observation timestamps expose freshness. Search pages and standalone listing
+views both seed the coordinate cache. Reusing a point preserves its original
+expiry and does not extend the life of prices. Restarting loses all caches.
 Add persistent storage only when measured reuse, saved searches, listing history
 or cross-replica coordination justifies it; key records by `(marketplace, id)`.
 

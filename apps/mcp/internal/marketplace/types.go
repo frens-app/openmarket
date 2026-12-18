@@ -115,6 +115,8 @@ type SearchResult struct {
 	UnknownLocation   int       `json:"unknown_location"`
 	Unavailable       int       `json:"unavailable"`
 	PriceExcluded     int       `json:"price_excluded"`
+	ShippingExcluded  int       `json:"shipping_excluded"`
+	RelevanceExcluded int       `json:"relevance_excluded"`
 	MoreCandidates    bool      `json:"more_candidates"`
 	StopReason        string    `json:"stop_reason"`
 	Warnings          []string  `json:"warnings"`

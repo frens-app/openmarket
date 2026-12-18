@@ -62,7 +62,7 @@ func New(providers map[string]marketplace.Provider, apiKey string, logger *slog.
 		}
 	}
 	annotations := &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true}
-	mcp.AddTool(s, &mcp.Tool{Name: "search_listings", Description: "Find public listings near a city center or coordinates. Facebook returns only listings whose known approximate coordinates are within the requested radius; unknown locations are excluded and counted. Scans one source page, so results are not exhaustive. Read-only, no Facebook login.", Annotations: annotations}, func(ctx context.Context, _ *mcp.CallToolRequest, args SearchArguments) (*mcp.CallToolResult, SearchOutput, error) {
+	mcp.AddTool(s, &mcp.Tool{Name: "search_listings", Description: "Find public listings near a city center or coordinates. Facebook returns only listings whose known approximate coordinates are within the requested radius; unknown locations are excluded and counted. Uses product keyword overlap on one page. Synonyms can be missed. Read-only, no Facebook login.", Annotations: annotations}, func(ctx context.Context, _ *mcp.CallToolRequest, args SearchArguments) (*mcp.CallToolResult, SearchOutput, error) {
 		started := time.Now()
 		name, p, err := provider(args.Marketplace)
 		if err != nil {
@@ -80,7 +80,7 @@ func New(providers map[string]marketplace.Provider, apiKey string, logger *slog.
 		if err != nil {
 			code = marketplace.ErrorCode(err)
 		}
-		logger.Info("mcp_tool", "tool", "search_listings", "marketplace", name, "outcome", code, "duration_ms", time.Since(started).Milliseconds(), "returned", len(result.Listings), "scanned", result.CandidatesScanned, "outside_radius", result.OutsideRadius, "unknown_location", result.UnknownLocation)
+		logger.Info("mcp_tool", "tool", "search_listings", "marketplace", name, "outcome", code, "duration_ms", time.Since(started).Milliseconds(), "returned", len(result.Listings), "scanned", result.CandidatesScanned, "outside_radius", result.OutsideRadius, "unknown_location", result.UnknownLocation, "unavailable", result.Unavailable, "price_excluded", result.PriceExcluded, "shipping_excluded", result.ShippingExcluded, "relevance_excluded", result.RelevanceExcluded)
 		return nil, SearchOutput{name, result}, err
 	})
 	mcp.AddTool(s, &mcp.Tool{Name: "get_listing", Description: "Read a public listing's description, price, availability, approximate location and photos. Supply its source marketplace and ID from search_listings. Facebook details can be cached for 60 seconds; observed_at shows freshness. No login, messaging or purchase actions.", Annotations: annotations}, func(ctx context.Context, _ *mcp.CallToolRequest, args DetailArguments) (*mcp.CallToolResult, DetailOutput, error) {

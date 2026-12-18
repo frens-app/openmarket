@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"sort"
+	"sync"
 	"time"
 )
 
@@ -35,6 +36,7 @@ func (p *FacebookProvider) GetListing(ctx context.Context, id string) (Listing, 
 	if err != nil {
 		return Listing{}, err
 	}
+	p.rememberLocation(l)
 	photos, err := p.source.Photos(ctx, id)
 	if err != nil {
 		return Listing{}, err
@@ -68,7 +70,7 @@ func (p *FacebookProvider) search(ctx context.Context, input SearchInput) (Searc
 	}
 	result := SearchResult{Origin: origin, RadiusKM: input.RadiusKM(), Listings: []Listing{}, MoreCandidates: page.More, ObservedAt: time.Now().UTC(), Warnings: []string{
 		"Radius is enforced against Facebook's published approximate listing coordinates, not exact pickup addresses. Boundary accuracy is unknown.",
-		"This alpha scans one source page (at most 24 candidates), not all listings in the area. Product relevance is Facebook's keyword matching.",
+		"This alpha scans one source page (at most 24 candidates), not all listings in the area. Keyword filtering may miss synonyms. See relevance_excluded.",
 		"Search results may be cached for 30 seconds, listing details for 60 seconds, and listing coordinates for one hour. See observation timestamps.",
 	}}
 	if origin.Source == "city_center" {
@@ -79,34 +81,51 @@ func (p *FacebookProvider) search(ctx context.Context, input SearchInput) (Searc
 		count = 24
 		result.MoreCandidates = true
 	}
-	// Three detail fetches at once; the shared HTTP pacer also bounds requests
-	// across different searches and full-detail calls.
-	for start := 0; start < count; start += 3 {
-		end := min(start+3, count)
-		type observed struct {
+	// Reserve at most one candidate per open result slot. A failed radius
+	// check frees the slot for the next pass through the feed.
+	// Preserve any available points even for items skipped by this search.
+	for _, l := range page.Listings[:count] {
+		p.rememberLocation(l)
+	}
+	terms := productTerms(input.Query)
+	for next := 0; next < count; {
+		type candidate struct {
+			listing  Listing
 			location locationObservation
 			err      error
 		}
-		batch := make([]observed, end-start)
-		done := make(chan int, len(batch))
-		for i := range batch {
-			go func(i int) {
-				id := page.Listings[start+i].ID
-				batch[i].location, batch[i].err = p.locations.get(ctx, id, func(ctx context.Context) (locationObservation, error) {
-					detail, err := p.source.Core(ctx, id)
-					if err != nil {
-						return locationObservation{}, err
-					}
-					return locationObservation{detail.Location, detail.LocationObservedAt}, nil
-				})
-				done <- i
-			}(i)
-		}
-		for range batch {
-			<-done
-		}
-		for i, obs := range batch {
+		batch := make([]candidate, 0, min(3, input.Limit-len(result.Listings)))
+		for next < count && len(batch) < cap(batch) {
+			l := page.Listings[next]
+			next++
 			result.CandidatesScanned++
+			switch {
+			case l.Availability != "available" && l.Availability != "unknown":
+				result.Unavailable++
+			case !matchesPrice(l.PriceAmount, input):
+				result.PriceExcluded++
+			case shippingOnly(l.DeliveryTypes):
+				result.ShippingExcluded++
+			case !terms.match(l):
+				result.RelevanceExcluded++
+			default:
+				batch = append(batch, candidate{listing: l})
+			}
+		}
+
+		var wg sync.WaitGroup
+		for i := range batch {
+			c := &batch[i]
+			if c.listing.Location != nil {
+				c.location = locationObservation{c.listing.Location, c.listing.LocationObservedAt}
+				continue
+			}
+			wg.Go(func() {
+				c.location, c.err = p.location(ctx, c.listing.ID)
+			})
+		}
+		wg.Wait()
+		for _, obs := range batch {
 			if obs.err != nil {
 				var sourceErr *SourceError
 				if errors.As(obs.err, &sourceErr) && sourceErr.Code == "listing_unavailable" {
@@ -115,11 +134,7 @@ func (p *FacebookProvider) search(ctx context.Context, input SearchInput) (Searc
 				}
 				return SearchResult{}, obs.err
 			}
-			l := page.Listings[start+i]
-			if l.Availability != "available" && l.Availability != "unknown" {
-				result.Unavailable++
-				continue
-			}
+			l := obs.listing
 			if obs.location.Point == nil {
 				result.UnknownLocation++
 				continue
@@ -129,24 +144,16 @@ func (p *FacebookProvider) search(ctx context.Context, input SearchInput) (Searc
 				result.OutsideRadius++
 				continue
 			}
-			if (input.MinPrice != nil || input.MaxPrice != nil) && (l.PriceAmount == nil || (input.MinPrice != nil && *l.PriceAmount < *input.MinPrice) || (input.MaxPrice != nil && *l.PriceAmount > *input.MaxPrice)) {
-				result.PriceExcluded++
-				continue
-			}
 			l.Location, l.LocationObservedAt, l.DistanceKM = obs.location.Point, obs.location.ObservedAt, &distance
 			result.Listings = append(result.Listings, l)
 		}
 		if len(result.Listings) >= input.Limit {
-			result.MoreCandidates = result.MoreCandidates || end < count
+			result.MoreCandidates = result.MoreCandidates || next < count
 			result.StopReason = "limit_reached"
 			break
 		}
 	}
 	sort.SliceStable(result.Listings, func(i, j int) bool { return *result.Listings[i].DistanceKM < *result.Listings[j].DistanceKM })
-	if len(result.Listings) > input.Limit {
-		result.Listings = result.Listings[:input.Limit]
-		result.MoreCandidates = true
-	}
 	if result.StopReason == "" {
 		if result.MoreCandidates {
 			result.StopReason = "source_page_limit"
@@ -155,4 +162,23 @@ func (p *FacebookProvider) search(ctx context.Context, input SearchInput) (Searc
 		}
 	}
 	return result, nil
+}
+
+func (p *FacebookProvider) rememberLocation(l Listing) {
+	if l.Location != nil && l.LocationObservedAt != nil {
+		p.locations.observe(l.ID, locationObservation{l.Location, l.LocationObservedAt}, *l.LocationObservedAt)
+	}
+}
+
+func (p *FacebookProvider) location(ctx context.Context, id string) (locationObservation, error) {
+	if hit, ok := p.locations.lookup(id); ok {
+		return hit, nil
+	}
+	// Core coalesces simultaneous misses with standalone detail calls.
+	detail, err := p.source.Core(ctx, id)
+	if err != nil {
+		return locationObservation{}, err
+	}
+	p.rememberLocation(detail)
+	return locationObservation{detail.Location, detail.LocationObservedAt}, nil
 }
