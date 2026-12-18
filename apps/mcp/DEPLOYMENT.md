@@ -6,6 +6,21 @@ The new build accepts anonymous calls on every hostname. Verify the provider's
 proxy spending cap before deploying. See [rollout instructions](README.md#deployment-and-operations).
 The December 17 and earlier measurements used private builds with a bearer key.
 
+## December 18, 2026 — signed-out seller rating check
+
+A local search returned 15 San Francisco desk listings. We checked the first
+three eligible listings using the existing signed-out detail operation, with
+15 seconds between requests. One of three had an explicitly public seller
+rating and count. The other two yielded no publishable seller statistics.
+One additional comparison with the logged-out seller trust display option
+enabled yielded no public figures for the second listing. Keep the existing
+request variables and read optional public statistics from the normal detail
+response. No extra lookup is needed in the service.
+
+The check recorded field presence and transfer size without seller identity,
+listing IDs or rating values. This small sample shows availability can vary.
+It does not estimate overall coverage.
+
 ## December 18, 2026 — local distance mode tests
 
 One fresh local MCP process ran `scripts/smoke.py --fast` against signed-out

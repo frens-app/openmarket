@@ -30,7 +30,8 @@ func (fixtureProvider) Search(_ context.Context, in marketplace.SearchInput) (ma
 }
 func (fixtureProvider) GetListing(_ context.Context, id string) (marketplace.Listing, error) {
 	if id == "456" {
-		return marketplace.Listing{ID: id, Title: "Desk", Location: &marketplace.Point{Latitude: 0, Longitude: 0.1}, ObservedAt: time.Now(), PhotoWarning: &marketplace.PhotoWarning{Code: "upstream_throttled", RetryAfterSeconds: 120}}, nil
+		return marketplace.Listing{ID: id, Title: "Desk", SellerRating: new(4.8), SellerRatingCount: new(12),
+			Location: &marketplace.Point{Latitude: 0, Longitude: 0.1}, ObservedAt: time.Now(), PhotoWarning: &marketplace.PhotoWarning{Code: "upstream_throttled", RetryAfterSeconds: 120}}, nil
 	}
 	return marketplace.Listing{}, &marketplace.SourceError{Code: "upstream_throttled", RetryAfterSeconds: 60}
 }
@@ -95,6 +96,19 @@ func TestAnonymousMCPHTTP(t *testing.T) {
 		t.Fatalf("tools: %v %+v", err, listed)
 	}
 	for _, tool := range listed.Tools {
+		if tool.Name == "get_listing" {
+			b, _ := json.Marshal(tool.OutputSchema)
+			for _, k := range []string{"seller_rating", "seller_rating_count"} {
+				if !strings.Contains(string(b), `"`+k+`"`) {
+					t.Errorf("missing detail output field %s", k)
+				}
+			}
+			for _, k := range []string{"seller_name", "seller_id", "seller_user_id", "seller_profile", "seller_photo"} {
+				if strings.Contains(string(b), k) {
+					t.Errorf("unexpected identity field %s", k)
+				}
+			}
+		}
 		if tool.Name == "search_listings" {
 			b, _ := json.Marshal(tool.InputSchema)
 			var schema map[string]any
@@ -170,11 +184,20 @@ func TestAnonymousMCPHTTP(t *testing.T) {
 	if err != nil || json.Unmarshal(raw, &detail) != nil || detail.Listing.DistanceEstimate != "6.9 miles" || detail.Listing.Title != "Desk" || detail.Listing.PhotoWarning == nil || detail.Listing.PhotoWarning.RetryAfterSeconds != 120 {
 		t.Fatalf("missing partial detail or photo warning: %s", raw)
 	}
+	if rating, count := detail.Listing.SellerRating, detail.Listing.SellerRatingCount; rating == nil || *rating != 4.8 || count == nil || *count != 12 {
+		t.Fatal("missing public seller rating or count")
+	}
 	if failed := <-events; failed.name != "mcp_listing_failed" || failed.props["outcome"] != "upstream_throttled" || failed.props["retry_after_seconds"] != 60 {
 		t.Fatalf("missing listing failure: %+v", failed)
 	}
 	if partial := <-events; partial.name != "mcp_listing_retrieved" || partial.props["outcome"] != "partial_photos_upstream_throttled" {
 		t.Fatalf("missing partial listing: %+v", partial)
+	} else {
+		for key := range partial.props {
+			if strings.Contains(key, "seller") || strings.Contains(key, "rating") {
+				t.Errorf("unexpected analytics property %s", key)
+			}
+		}
 	}
 	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "get_listing", Arguments: map[string]any{"listing_id": "456", "latitude": 1}})
 	if err != nil || !result.IsError {

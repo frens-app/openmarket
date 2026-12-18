@@ -139,6 +139,8 @@ type Listing struct {
 	Description           string        `json:"description,omitempty"`
 	DescriptionObservedAt *time.Time    `json:"description_observed_at,omitempty"`
 	Condition             string        `json:"condition,omitempty"`
+	SellerRating          *float64      `json:"seller_rating,omitempty" jsonschema:"Public seller rating out of 5. Only returned by get_listing with a positive seller_rating_count."`
+	SellerRatingCount     *int          `json:"seller_rating_count,omitempty" jsonschema:"Public number of seller ratings from get_listing, excluding buyer ratings. Missing means unknown."`
 	Photos                []string      `json:"photos,omitempty"`
 	PhotoWarning          *PhotoWarning `json:"photo_warning,omitempty" jsonschema:"Gallery lookup failed. Any photos are from the listing preview."`
 	Availability          string        `json:"availability"`

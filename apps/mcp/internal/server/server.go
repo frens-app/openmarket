@@ -88,7 +88,7 @@ func New(providers map[string]marketplace.Provider, logger *slog.Logger, capture
 		record(ctx, req, "mcp_search_completed", name, "ok", started, props)
 		return nil, out, nil
 	})
-	mcp.AddTool(s, &mcp.Tool{Name: "get_listing", Description: "Read a public listing's description, price, availability, approximate location and photos. Check photo_warning for an incomplete gallery. Supply its marketplace and ID. Pass search origin latitude and longitude to estimate distance when a point is available. Facebook details can be cached for 60 seconds; observed_at shows freshness. No login, messaging or purchase actions.", Annotations: annotations}, func(ctx context.Context, req *mcp.CallToolRequest, args DetailArguments) (*mcp.CallToolResult, DetailOutput, error) {
+	mcp.AddTool(s, &mcp.Tool{Name: "get_listing", Description: "Read a public listing's description, price, availability, approximate location and photos. Includes seller_rating out of 5 and seller_rating_count when public and available. Omitted ratings are unknown. Check photo_warning for an incomplete gallery. Supply its marketplace and ID. Pass search origin latitude and longitude to estimate distance when a point is available. Facebook details can be cached for 60 seconds; observed_at shows freshness. No login, messaging or purchase actions.", Annotations: annotations}, func(ctx context.Context, req *mcp.CallToolRequest, args DetailArguments) (*mcp.CallToolResult, DetailOutput, error) {
 		started := time.Now()
 		name, p, err := provider(args.Marketplace)
 		if err != nil {

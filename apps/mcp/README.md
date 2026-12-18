@@ -128,6 +128,22 @@ optional `marketplace`. Pass `latitude` and `longitude` from the search origin
 and `distance_unit` (`km` by default or `miles`) to get a distance estimate
 when a published point is available. A detail lookup does not enforce a radius.
 
+### Public seller ratings
+
+`get_listing` may include `listing.seller_rating` (out of 5) and
+`listing.seller_rating_count` (ratings received as a seller). For example,
+4.8 and 12 mean “4.8/5 from 12 seller ratings.” These fields come from the
+same signed-out detail response. No profile lookup is made. Only an explicit
+public seller rating flag qualifies. Buyer ratings and badges are never used.
+An explicit count of zero has no average. A missing count means unknown.
+
+The service excludes seller names, user IDs, profile links and avatars from
+the profile data it returns. It also masks known seller names and user IDs in
+listing titles and descriptions before caching. Sellers can write identifying
+information in other forms or include it in photos, and the signed-out
+response may omit the identity needed for masking. Treat free text and images
+as potentially identifying. Seller ratings and counts stay out of analytics.
+
 ### Candidate filtering
 
 Facebook accepts whole kilometers for candidate searches. We round up at that

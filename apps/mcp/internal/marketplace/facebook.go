@@ -13,6 +13,8 @@ import (
 	"net/http"
 	"net/http/httptrace"
 	"net/url"
+	"regexp"
+	"regexp/syntax"
 	"strconv"
 	"strings"
 	"sync"
@@ -554,6 +556,12 @@ func parseListing(o object) (Listing, error) {
 		return Listing{}, &SourceError{"upstream_invalid_response", 0}
 	}
 	l := Listing{ID: id, URL: "https://www.facebook.com/marketplace/item/" + id + "/", Title: title, Price: text(get(o, "listing_price", "formatted_amount")), PriceAmount: number(get(o, "listing_price", "amount")), Currency: text(get(o, "listing_price", "currency")), City: text(get(o, "location_text", "text")), Description: text(get(o, "redacted_description", "text")), Availability: "unknown", ObservedAt: time.Now().UTC()}
+	// Strip known profile identifiers if repeated in seller-written copy.
+	// Never attach the source seller object to a listing or its cache.
+	if seller, ok := o["marketplace_listing_seller"].(object); ok {
+		l.Title = redactSellerText(l.Title, seller)
+		l.Description = redactSellerText(l.Description, seller)
+	}
 	if l.Description != "" {
 		t := l.ObservedAt
 		l.DescriptionObservedAt = &t
@@ -597,6 +605,33 @@ func parseListing(o object) (Listing, error) {
 	return l, nil
 }
 
+func redactSellerText(s string, seller object) string {
+	if s == "" {
+		return s
+	}
+	if id := text(seller["id"]); id != "" {
+		s = strings.ReplaceAll(s, id, "[redacted]")
+	}
+	if name := strings.TrimSpace(text(seller["name"])); name != "" {
+		parts := strings.Fields(name)
+		for i, part := range parts {
+			parts[i] = regexp.QuoteMeta(part)
+		}
+		expr := strings.Join(parts, "\\s+")
+		// Avoid masking short names such as "Al" inside product words.
+		// Go's regexp word boundaries apply only to ASCII word characters.
+		if len(parts) == 1 && syntax.IsWordChar(rune(name[0])) && syntax.IsWordChar(rune(name[len(name)-1])) {
+			expr = "\\b" + expr + "\\b"
+		}
+		pattern, err := regexp.Compile("(?i)" + expr)
+		if err != nil {
+			return "[redacted]"
+		}
+		s = pattern.ReplaceAllLiteralString(s, "[redacted]")
+	}
+	return s
+}
+
 func safeImage(s string) string {
 	u, err := url.Parse(s)
 	if err != nil || u.Scheme != "https" || u.User != nil {
@@ -607,6 +642,26 @@ func safeImage(s string) string {
 		return s
 	}
 	return ""
+}
+
+// Facebook can include numbers for private ratings. Require an explicit
+// public flag and use only the seller role, never combined buyer/seller stats.
+func publicSellerRating(target object) (*float64, *int) {
+	ratings, _ := get(target, "marketplace_listing_seller", "marketplace_ratings_stats_by_role_v2").(object)
+	if ratings["seller_ratings_are_private"] != false {
+		return nil, nil
+	}
+	stats, _ := ratings["seller_stats"].(object)
+	count := number(stats["five_star_total_rating_count_by_role"])
+	if count == nil || *count < 0 || *count > math.MaxInt32 || *count != math.Trunc(*count) {
+		return nil, nil
+	}
+	n := int(*count)
+	score := number(stats["five_star_ratings_average"])
+	if n == 0 || score == nil || *score < 1 || *score > 5 {
+		return nil, &n
+	}
+	return score, &n
 }
 
 func (f *Facebook) Core(ctx context.Context, id string) (Listing, error) {
@@ -641,7 +696,12 @@ func (f *Facebook) Core(ctx context.Context, id string) (Listing, error) {
 		if text(target["id"]) != id {
 			return Listing{}, &SourceError{"upstream_invalid_response", 0}
 		}
-		return parseListing(target)
+		listing, err := parseListing(target)
+		if err != nil {
+			return Listing{}, err
+		}
+		listing.SellerRating, listing.SellerRatingCount = publicSellerRating(target)
+		return listing, nil
 	})
 }
 
