@@ -384,20 +384,15 @@ func (f *Facebook) Resolve(ctx context.Context, location string) (Origin, error)
 			return Origin{}, &SourceError{"upstream_invalid_response", 0}
 		}
 		var matches []Origin
-		var candidates []string
+
 		for _, edge := range edges {
 			e, _ := edge.(map[string]any)
 			n, _ := get(e, "node").(map[string]any)
-			if strings.Split(text(n["subtitle"]), " ·")[0] != "City" {
-				continue
-			}
-			candidates = append(candidates, text(n["single_line_address"]))
-			if !matchesCity(parts, text(n["single_line_address"])) {
-				continue
-			}
 			lat, lon := number(get(n, "location", "latitude")), number(get(n, "location", "longitude"))
 			if lat != nil && lon != nil && (Point{*lat, *lon}).Valid() {
-				matches = append(matches, Origin{Point{*lat, *lon}, text(n["single_line_address"]), "city_center"})
+				if origin, ok := matchPlace(parts, text(n["single_line_address"]), text(n["subtitle"]), Point{*lat, *lon}); ok {
+					matches = append(matches, origin)
+				}
 			}
 		}
 		if len(matches) == 1 {
@@ -406,15 +401,16 @@ func (f *Facebook) Resolve(ctx context.Context, location string) (Origin, error)
 		if len(matches) > 1 {
 			return Origin{}, fmt.Errorf("ambiguous_location: include state/country or supply explicit latitude and longitude")
 		}
-		return Origin{}, fmt.Errorf("location_not_found: no exact city match; source city candidates=%q. Use a city with full state/country, or explicit latitude and longitude", candidates)
+		return Origin{}, fmt.Errorf("location_not_found: include a city and region for neighborhoods, or supply coordinates")
 	})
 }
 
 func cityParts(location string) []string {
 	parts := strings.Split(location, ",")
-	if len(parts) > 1 {
-		if full := usStates[strings.ToUpper(strings.TrimSpace(parts[1]))]; full != "" {
-			parts[1] = " " + full
+	for i := 1; i < len(parts) && i <= 2; i++ {
+		if full := usStates[strings.ToUpper(strings.TrimSpace(parts[i]))]; full != "" {
+			parts[i] = " " + full
+			break
 		}
 	}
 	return parts

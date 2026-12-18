@@ -58,26 +58,77 @@ Do not assume directory approval for the current Facebook adapter.
 
 Streamable HTTP at `/mcp`, using the official MCP Go SDK. Two read-only tools:
 
-- `search_listings`: `query`, `radius`, and either `location` (city) or both
-  `latitude` / `longitude`. Optional `radius_unit` (`km`, default, or `miles`),
-  `limit` (default 5, maximum 10), `min_price`, `max_price`, `marketplace`.
-- `get_listing`: `listing_id` and optional `marketplace` (default `facebook`).
+### Choosing a location
 
-Example tool arguments:
+For `search_listings`, provide `query`, a positive `radius` up to 500 km, and
+one origin. `radius_unit` defaults to `km` and also accepts `miles`. Optional
+filters include `min_price`, `max_price`, `limit` (default 5, maximum 10) and
+`marketplace` (default `facebook`).
+
+| Origin | Example |
+| --- | --- |
+| City center | `"location": "San Francisco, CA, United States"` |
+| Neighborhood center | `"location": "Inner Sunset, San Francisco, CA"` |
+| Coordinates | `"latitude": 37.7793, "longitude": -122.419` |
+| US street address | `"address": "1 Dr Carlton B Goodlett Pl, San Francisco, CA 94102"` |
+
+The response includes `origin` with the point used and its source. Facebook
+supplies city and neighborhood centers. Include the parent city and region.
+Ambiguous or unresolved locations return an error. Use coordinates if the
+provider cannot resolve the place or the center looks wrong.
+
+Only use `address` when the user wants to share that address with the
+[US Census geocoder](https://geocoding.geo.census.gov/geocoder/Geocoding_Services_API.html).
+The service sends the street address directly to Census over HTTPS and
+uses the returned point for Marketplace. Address points are estimates based on
+street ranges. The server returns the resolved city and state without the
+street. Search cache keys are hashed. Analytics omit addresses and coordinates.
+For international street addresses supply coordinates.
+
+### Choosing distance accuracy
+
+| `strict_distance` | Use when | What gets checked |
+| --- | --- | --- |
+| `true` or omitted | The user gives a firm travel radius | Require a published point within the radius. Fetch missing coordinates from listing details. |
+| `false` | Browsing nearby inventory quickly | Use feed and cached points first. Allow nearby city labels for remaining items without fetching any listing details. |
+
+For a strict search near a neighborhood, use
 
 ```json
-{"query":"desk","location":"San Francisco, CA, United States","radius":5,"radius_unit":"miles"}
+{"query":"bicycle","location":"Inner Sunset, San Francisco, CA","radius":2,"radius_unit":"miles","strict_distance":true}
 ```
+
+For fast browsing near a public address, use
 
 ```json
-{"query":"bicycle","latitude":37.7793,"longitude":-122.419,"radius":2,"radius_unit":"miles"}
+{"query":"desk","address":"1 Dr Carlton B Goodlett Pl, San Francisco, CA 94102","radius":25,"radius_unit":"miles","strict_distance":false}
 ```
 
-Coordinates represent the requested search center. City names resolve to city
-centers; the resolved name and coordinates are returned. Include state/country
-where possible. Mismatched or ambiguous city results are rejected. This is not
-an address geocoder. Radius must be positive and at most 500 km. Distances in
-responses are always kilometers; prices retain the source listing currency.
+In both modes a known point outside the radius excludes the listing, even
+when its city matches. A checked match has `location_basis: "coordinates"`,
+an unrounded `distance_km` and a `distance_estimate` such as `"6.9 miles"`.
+Show this as an approximate straight-line distance. Actual pickup points
+and driving distances may differ.
+
+Fast results with `location_basis: "city"` have no distance. Label them as
+unverified, even when the origin and city names agree. The offline US index
+checks whether a bounding rectangle of the reported city intersects the
+requested circle. It can include parts of a city outside the circle, and a
+seller's city label may be wrong. Where no bounds are available, only a
+matching resolved city label qualifies. Coordinates alone provide no city
+name. For missing or unsupported labels use strict mode.
+
+The embedded index comes from the [2024 Census place boundaries](https://www.census.gov/geographies/mapping-files/2024/geo/carto-boundary-file.html).
+To rebuild it, download the [national place ZIP](https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_place_500k.zip)
+and run `python3 scripts/build_places.py cb_2024_us_place_500k.zip`. The service
+requires no boundary download or database at runtime.
+
+To check one promising result, call `get_listing` with its `listing_id` and
+optional `marketplace`. Pass `latitude` and `longitude` from the search origin
+and `distance_unit` (`km` by default or `miles`) to get a distance estimate
+when a published point is available. A detail lookup does not enforce a radius.
+
+### Candidate filtering
 
 Facebook accepts whole kilometers for candidate searches. We round up at that
 step only. A two-mile request searches a 4 km circle and filters the results
@@ -99,9 +150,9 @@ For city searches we check cards labeled with the resolved city first.
 We preserve feed order within each group, including neighboring towns and
 unlabeled cards in the second group. This can change which results fill a
 small limit. Coordinate searches preserve feed order without a city lookup.
-Every accepted listing must pass the same distance check.
+Fast searches prioritize known points before filling the limit with city matches.
 
-For the remaining candidates, use the feed point if present, then a cached
+For strict searches, use the feed point if present, then a cached
 point, then a detail lookup. Request at most three candidates concurrently,
 bounded by the remaining result count. Continue if a candidate fails the
 great-circle distance check. Unknown coordinates and
@@ -125,8 +176,9 @@ requests. See [multi-listing query tests](QUERY-COVERAGE.md) and
 [bandwidth measurements and batching limits](DEPLOYMENT.md).
 
 The alpha scans at most one source page (24 candidates) and may stop early once
-it fills the requested limit. Returned results are sorted by distance among the
-candidates examined, not guaranteed to be the nearest items on Facebook.
+it fills the requested limit. Points are sorted by distance among the candidates
+examined, followed by city-only matches. The closest items on all of Facebook
+may be absent.
 `candidates_scanned`, exclusion counts, `more_candidates`, `stop_reason` and
 warnings make coverage explicit. Semantic ranking and pagination are future work.
 If Facebook returns zero raw cards while its cursor reports a positive
@@ -146,9 +198,11 @@ outside the 2-mile radius.”
 Each checked listing counts once, either as a result or under the first
 failed check. `filtered_out` sums `unavailable`, `price_excluded` (including
 missing prices when a bound applies), `shipping_excluded`, `relevance_excluded`
-(keyword overlap), `unknown_location` and `outside_radius`. Adding the result
+(keyword overlap), `unknown_location`, `city_excluded` and `outside_radius`. Adding the result
 count gives `candidates_scanned`. Unchecked listings beyond the limit contribute
-nothing. Only returned and outside-radius listings count toward `radius_checked`.
+nothing. `city_only` counts unverified matches. `city_excluded` counts city
+bounds outside the search area. Only individual point checks count toward
+`radius_checked = returned - city_only + outside_radius`.
 
 ### PostHog setup
 
@@ -166,7 +220,7 @@ measure returning users or identify the same person across iOS and MCP.
 
 | Event | What it measures |
 | --- | --- |
-| `mcp_search_completed` | Successful calls including zero matches. Carries `scanned`, `returned`, `filtered_out`, `radius_checked`, the six reasons, `origin_type`, `price_filter_applied`, `more_candidates`, `stop_reason` and `search_reused`. |
+| `mcp_search_completed` | Successful calls including zero matches. Carries `scanned`, `returned`, `filtered_out`, `radius_checked`, `strict_distance`, `city_only`, the seven reasons, `origin_type`, `price_filter_applied`, `more_candidates`, `stop_reason` and `search_reused`. |
 | `mcp_search_failed` | Search handler errors with an outcome code. Excluded from result counts. |
 | `mcp_listing_retrieved` | Successful detail calls, including partial photo galleries flagged in `outcome`. |
 | `mcp_listing_failed` | Detail handler errors with an outcome code. |
@@ -205,7 +259,7 @@ batched calls, each tool shares the full HTTP response time.
 
 In PostHog, chart the median and 95th percentile of `response_ms` for
 `mcp_search_completed` with `is_smoke = false` and `response_status = flushed`.
-Break down by `search_reused` so warm responses cannot mask slower fresh
+Break down by `strict_distance` and `search_reused` so warm responses cannot mask slower fresh
 searches. Show call volume alongside the percentiles. Track `mcp_search_failed`,
 `response_status = canceled` and `response_status = flush_error` separately.
 
@@ -219,6 +273,7 @@ and reverse-proxy time.
 For fresh searches, use `mcp_search_completed` with `is_smoke = false` and
 `search_reused = false`. This removes cached responses and calls sharing an
 in-flight search. Individual listing coordinates can still be reused.
+Compare modes separately. For verified-radius reports use `strict_distance = true`.
 
 | Question | Calculation |
 | --- | --- |
@@ -255,7 +310,7 @@ No database is necessary for the experiment. Bounded in-memory caches hold:
 | Listing core | 60 seconds | 512 |
 | Listing photos | 60 seconds | 256 |
 | Approximate listing coordinates | 1 hour | 2,048 |
-| City centers | 24 hours | 256 |
+| City and neighborhood centers | 24 hours | 256 |
 
 Concurrent identical cache lookups share work; failures are not cached.
 Observation timestamps expose freshness. Search pages and standalone listing
@@ -292,6 +347,8 @@ go test -race ./...
 go vet ./...
 MCP_LIVE_TEST=1 go test ./internal/marketplace -run TestLiveFacebook -v -count=1
 python3 scripts/smoke.py https://HOST/mcp
+# In a separate run, check neighborhood and US address origins in fast mode.
+python3 scripts/smoke.py https://HOST/mcp --fast
 ```
 
 Prefer the [offline bandwidth replay](BANDWIDTH.md#reproduction) for repeated

@@ -21,11 +21,16 @@ func (fixtureProvider) Search(_ context.Context, in marketplace.SearchInput) (ma
 	if err := in.Normalize(); err != nil {
 		return marketplace.SearchResult{}, err
 	}
+	if !in.Strict() {
+		return marketplace.SearchResult{CandidatesScanned: 3, CityOnly: 1, CityExcluded: 1, OutsideRadius: 1,
+			StopReason: "source_exhausted", Listings: []marketplace.Listing{{ID: "456", Title: "Desk", City: "San Francisco, CA", LocationBasis: "city", ObservedAt: time.Now()}},
+			Warnings: []string{}, Origin: marketplace.Origin{Source: "address"}, RadiusKM: in.RadiusKM(), ObservedAt: time.Now()}, nil
+	}
 	return marketplace.SearchResult{CandidatesScanned: 3, OutsideRadius: 2, PriceExcluded: 1, Reused: true, StopReason: "source_exhausted", Listings: []marketplace.Listing{}, Warnings: []string{}, Origin: marketplace.Origin{Point: marketplace.Point{Latitude: 1, Longitude: 2}, Source: "coordinates"}, RadiusKM: in.RadiusKM(), ObservedAt: time.Now()}, nil
 }
 func (fixtureProvider) GetListing(_ context.Context, id string) (marketplace.Listing, error) {
 	if id == "456" {
-		return marketplace.Listing{ID: id, Title: "Desk", ObservedAt: time.Now(), PhotoWarning: &marketplace.PhotoWarning{Code: "upstream_throttled", RetryAfterSeconds: 120}}, nil
+		return marketplace.Listing{ID: id, Title: "Desk", Location: &marketplace.Point{Latitude: 0, Longitude: 0.1}, ObservedAt: time.Now(), PhotoWarning: &marketplace.PhotoWarning{Code: "upstream_throttled", RetryAfterSeconds: 120}}, nil
 	}
 	return marketplace.Listing{}, &marketplace.SourceError{Code: "upstream_throttled", RetryAfterSeconds: 60}
 }
@@ -95,7 +100,7 @@ func TestAnonymousMCPHTTP(t *testing.T) {
 			var schema map[string]any
 			_ = json.Unmarshal(b, &schema)
 			props := schema["properties"].(map[string]any)
-			for _, k := range []string{"query", "latitude", "longitude", "location", "radius", "marketplace"} {
+			for _, k := range []string{"query", "latitude", "longitude", "location", "address", "strict_distance", "radius", "marketplace"} {
 				if props[k] == nil {
 					t.Errorf("missing schema field %s", k)
 				}
@@ -108,7 +113,7 @@ func TestAnonymousMCPHTTP(t *testing.T) {
 	}
 	rawSearch, err := json.Marshal(result.StructuredContent)
 	var output SearchOutput
-	if err != nil || json.Unmarshal(rawSearch, &output) != nil || output.FilteredOut != 3 || output.RadiusChecked != 2 || !strings.Contains(output.FilterSummary, "2-mile radius") || !strings.Contains(output.FilterSummary, "1 outside the price filter") || strings.Contains(string(rawSearch), "reused") {
+	if err != nil || json.Unmarshal(rawSearch, &output) != nil || !output.StrictDistance || output.FilteredOut != 3 || output.RadiusChecked != 2 || !strings.Contains(output.FilterSummary, "2-mile radius") || !strings.Contains(output.FilterSummary, "1 outside the price filter") || strings.Contains(string(rawSearch), "reused") {
 		t.Fatalf("bad structured summary: %s", rawSearch)
 	}
 	if len(result.Content) != 1 {
@@ -128,6 +133,20 @@ func TestAnonymousMCPHTTP(t *testing.T) {
 			t.Fatal("exposed search content in analytics")
 		}
 	}
+	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "search_listings", Arguments: map[string]any{"strict_distance": false, "query": "desk", "address": "1 Dr Carlton B Goodlett Pl, San Francisco, CA 94102", "radius": 5}})
+	if err != nil || result.IsError {
+		t.Fatalf("fast search failed: %v %+v", err, result)
+	}
+	rawFast, _ := json.Marshal(result.StructuredContent)
+	var fast SearchOutput
+	if json.Unmarshal(rawFast, &fast) != nil || fast.StrictDistance || fast.RadiusChecked != 1 || fast.CityOnly != 1 || fast.FilteredOut != 2 || !strings.Contains(fast.FilterSummary, "city only") {
+		t.Fatalf("fast response: %s", rawFast)
+	}
+	eventFast := <-events
+	propsFast, _ := json.Marshal(eventFast.props)
+	if eventFast.props["strict_distance"] != false || eventFast.props["city_only"] != 1 || eventFast.props["city_excluded"] != 1 || eventFast.props["radius_checked"] != 1 || strings.Contains(string(propsFast), "Goodlett") {
+		t.Fatal("invalid city-only metrics")
+	}
 	for _, args := range []map[string]any{{"query": "desk", "radius": 5}, {"query": "desk", "location": "Paris", "radius": 5, "marketplace": "vinted"}} {
 		result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "search_listings", Arguments: args})
 		if err != nil || !result.IsError {
@@ -142,13 +161,13 @@ func TestAnonymousMCPHTTP(t *testing.T) {
 	if err != nil || !result.IsError {
 		t.Fatalf("upstream failure became success: %v %+v", err, result)
 	}
-	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "get_listing", Arguments: map[string]any{"listing_id": "456"}})
+	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "get_listing", Arguments: map[string]any{"listing_id": "456", "latitude": 0, "longitude": 0, "distance_unit": "miles"}})
 	if err != nil || result.IsError {
 		t.Fatalf("partial response: %v %+v", err, result)
 	}
 	raw, err := json.Marshal(result.StructuredContent)
 	var detail DetailOutput
-	if err != nil || json.Unmarshal(raw, &detail) != nil || detail.Listing.Title != "Desk" || detail.Listing.PhotoWarning == nil || detail.Listing.PhotoWarning.RetryAfterSeconds != 120 {
+	if err != nil || json.Unmarshal(raw, &detail) != nil || detail.Listing.DistanceEstimate != "6.9 miles" || detail.Listing.Title != "Desk" || detail.Listing.PhotoWarning == nil || detail.Listing.PhotoWarning.RetryAfterSeconds != 120 {
 		t.Fatalf("missing partial detail or photo warning: %s", raw)
 	}
 	if failed := <-events; failed.name != "mcp_listing_failed" || failed.props["outcome"] != "upstream_throttled" || failed.props["retry_after_seconds"] != 60 {
@@ -156,5 +175,9 @@ func TestAnonymousMCPHTTP(t *testing.T) {
 	}
 	if partial := <-events; partial.name != "mcp_listing_retrieved" || partial.props["outcome"] != "partial_photos_upstream_throttled" {
 		t.Fatalf("missing partial listing: %+v", partial)
+	}
+	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "get_listing", Arguments: map[string]any{"listing_id": "456", "latitude": 1}})
+	if err != nil || !result.IsError {
+		t.Fatal("incomplete origin accepted")
 	}
 }

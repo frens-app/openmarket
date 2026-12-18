@@ -6,6 +6,39 @@ The new build accepts anonymous calls on every hostname. Verify the provider's
 proxy spending cap before deploying. See [rollout instructions](README.md#deployment-and-operations).
 The December 17 and earlier measurements used private builds with a bearer key.
 
+## December 18, 2026 — local distance mode tests
+
+One fresh local MCP process ran `scripts/smoke.py --fast` against signed-out
+Facebook through the configured residential proxy. Calls were spaced 15 seconds
+apart. The timings include resolving each origin. Byte counts are differences
+between consecutive process totals, excluding the direct Census geocoder call.
+
+| Request | Client time | Facebook calls | Proxy bytes | Result |
+| --- | ---: | ---: | ---: | --- |
+| Desk, Inner Sunset, 5 km | 2.023 s | 2 | 26,359 | Three city-only matches |
+| Bicycle, SF City Hall address, 10 miles | 1.181 s | 1 | 15,295 | Three city-only matches |
+| Separate `get_listing` for one desk | 1.768 s | 2 | 111,576 | Published point, distance in miles and five photos |
+
+Neither search fetched individual listings. Both stopped after three matches.
+These are single observations on a branch. A comparison with strict mode
+would require matched searches under similar conditions.
+
+We also replayed the city labels and published distances for 14 listings
+from the December 3 San Francisco audit. We evaluated each label as if the
+point were missing, then compared the decision with the saved distance from
+the same origin. This isolates the geographic filter before result limits.
+
+| Radius in miles | Accepted by city | Inside by point | Accepted by both |
+| ---: | ---: | ---: | ---: |
+| 2 | 9 | 1 | 1 |
+| 5 | 9 | 9 | 9 |
+| 10 | 11 | 9 | 9 |
+| 25 | 13 | 13 | 13 |
+
+At two miles eight of the nine city matches fell outside the circle by
+published point. Keep `strict_distance` enabled for firm limits. This small
+sample cannot establish an accuracy rate for other searches or locations.
+
 ## Connection reuse and search throttling
 
 December 18, 2026, production revision `1ac3de5`. Between 22:32 and 22:35 UTC,

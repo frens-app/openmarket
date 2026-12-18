@@ -2,9 +2,12 @@ package marketplace
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 )
@@ -23,12 +26,13 @@ type locationObservation struct {
 
 type FacebookProvider struct {
 	source    *Facebook
+	geocoder  *http.Client
 	locations *cache[locationObservation]
 	searches  *cache[SearchResult]
 }
 
 func NewFacebookProvider(source *Facebook) *FacebookProvider {
-	return &FacebookProvider{source: source, locations: newCache[locationObservation](time.Hour, 2048), searches: newCache[SearchResult](30*time.Second, 128)}
+	return &FacebookProvider{source: source, geocoder: censusClient(), locations: newCache[locationObservation](time.Hour, 2048), searches: newCache[SearchResult](30*time.Second, 128)}
 }
 
 func (p *FacebookProvider) GetListing(ctx context.Context, id string) (Listing, error) {
@@ -37,6 +41,11 @@ func (p *FacebookProvider) GetListing(ctx context.Context, id string) (Listing, 
 		return Listing{}, err
 	}
 	p.rememberLocation(l)
+	if l.Location == nil {
+		if obs, ok := p.locations.lookup(l.ID); ok {
+			l.Location, l.LocationObservedAt = obs.Point, obs.ObservedAt
+		}
+	}
 	photos, err := p.source.Photos(ctx, id)
 	if err != nil {
 		if ctx.Err() != nil {
@@ -59,9 +68,11 @@ func (p *FacebookProvider) Search(ctx context.Context, input SearchInput) (Searc
 	if err := input.Normalize(); err != nil {
 		return SearchResult{}, err
 	}
-	key, _ := json.Marshal(input)
+	encoded, _ := json.Marshal(input)
+	// Do not retain raw street addresses or queries in cache keys.
+	key := sha256.Sum256(encoded)
 	reused := true
-	result, err := p.searches.get(ctx, string(key), func(ctx context.Context) (SearchResult, error) {
+	result, err := p.searches.get(ctx, string(key[:]), func(ctx context.Context) (SearchResult, error) {
 		reused = false
 		return p.search(ctx, input)
 	})
@@ -73,26 +84,36 @@ func (p *FacebookProvider) Search(ctx context.Context, input SearchInput) (Searc
 
 func (p *FacebookProvider) search(ctx context.Context, input SearchInput) (SearchResult, error) {
 	var origin Origin
-	if input.Location != "" {
-		var err error
+	var err error
+	switch {
+	case input.Address != "":
+		origin, err = geocodeUS(ctx, p.geocoder, input.Address)
+	case input.Location != "":
 		origin, err = p.source.Resolve(ctx, input.Location)
-		if err != nil {
-			return SearchResult{}, err
-		}
-	} else {
+	default:
 		origin = Origin{Point: Point{*input.Latitude, *input.Longitude}, Source: "coordinates"}
 	}
+	if err != nil {
+		return SearchResult{}, err
+	}
+	input.Address = ""
 	page, err := p.source.SearchPage(ctx, input, origin)
 	if err != nil {
 		return SearchResult{}, err
 	}
 	result := SearchResult{Origin: origin, RadiusKM: input.RadiusKM(), Listings: []Listing{}, MoreCandidates: page.More, ObservedAt: time.Now().UTC(), Warnings: []string{
-		"Radius is enforced against Facebook's published approximate listing coordinates, not exact pickup addresses. Boundary accuracy is unknown.",
+		"Published listing coordinates are approximate. Distance estimates are straight-line distances, not driving distances or exact pickup locations.",
 		"This alpha scans one source page (at most 24 candidates), not all listings in the area. Keyword filtering may miss synonyms. See relevance_excluded.",
 		"Search results may be cached for 30 seconds, listing details for 60 seconds, and listing coordinates for one hour. See observation timestamps.",
 	}}
-	if origin.Source == "city_center" {
-		result.Warnings = append(result.Warnings, "The origin is the resolved city center, not your current location. Verify origin.name or supply coordinates.")
+	switch origin.Source {
+	case "city_center", "neighborhood_center":
+		result.Warnings = append(result.Warnings, "The origin is the resolved place center. Verify origin.name or supply coordinates.")
+	case "address":
+		result.Warnings = append(result.Warnings, "The US Census geocoder estimates the origin from a street address range. Verify the resolved city or supply coordinates.")
+	}
+	if !input.Strict() {
+		result.Warnings = append(result.Warnings, "Fast search uses US city extents or a matching place label when no listing point is available. City-only results may be outside the radius. Use strict_distance=true to check individual points.")
 	}
 	count := len(page.Listings)
 	if count > 24 {
@@ -100,12 +121,30 @@ func (p *FacebookProvider) search(ctx context.Context, input SearchInput) (Searc
 		result.MoreCandidates = true
 	}
 	candidates := page.Listings[:count]
-	if origin.Source == "city_center" {
-		candidates = cityFirst(candidates, origin.Name)
+	if city := origin.parentCity(); city != "" {
+		candidates = cityFirst(candidates, city)
 	}
 	// Preserve any available points even for items skipped by this search.
 	for _, l := range candidates {
 		p.rememberLocation(l)
+	}
+	if !input.Strict() {
+		// Prefer verified results even if an unverified city match would
+		// otherwise fill the requested limit first. Never fetch a detail.
+		var known, remaining []Listing
+		for _, l := range candidates {
+			if l.Location == nil {
+				if obs, ok := p.locations.lookup(l.ID); ok {
+					l.Location, l.LocationObservedAt = obs.Point, obs.ObservedAt
+				}
+			}
+			if l.Location != nil {
+				known = append(known, l)
+			} else {
+				remaining = append(remaining, l)
+			}
+		}
+		candidates = append(known, remaining...)
 	}
 	terms := productTerms(input.Query)
 	// Reserve at most one candidate per open result slot. A failed radius
@@ -138,7 +177,7 @@ func (p *FacebookProvider) search(ctx context.Context, input SearchInput) (Searc
 		var wg sync.WaitGroup
 		for i := range batch {
 			c := &batch[i]
-			if c.listing.Location != nil {
+			if c.listing.Location != nil || !input.Strict() {
 				c.location = locationObservation{c.listing.Location, c.listing.LocationObservedAt}
 				continue
 			}
@@ -167,16 +206,32 @@ func (p *FacebookProvider) search(ctx context.Context, input SearchInput) (Searc
 					continue
 				}
 			}
-			if obs.location.Point == nil {
-				result.UnknownLocation++
-				continue
+			if obs.location.Point != nil {
+				distance := DistanceKM(origin.Point, *obs.location.Point)
+				if distance > result.RadiusKM {
+					result.OutsideRadius++
+					continue
+				}
+				l.Location, l.LocationObservedAt = obs.location.Point, obs.location.ObservedAt
+				l.LocationBasis = "coordinates"
+				l.SetDistance(distance, input.RadiusUnit)
+			} else {
+				if input.Strict() {
+					result.UnknownLocation++
+					continue
+				}
+				known, nearby := cityOverlap(l.City, origin, result.RadiusKM)
+				if !known {
+					result.UnknownLocation++
+					continue
+				}
+				if !nearby {
+					result.CityExcluded++
+					continue
+				}
+				result.CityOnly++
+				l.LocationBasis = "city"
 			}
-			distance := DistanceKM(origin.Point, *obs.location.Point)
-			if distance > result.RadiusKM {
-				result.OutsideRadius++
-				continue
-			}
-			l.Location, l.LocationObservedAt, l.DistanceKM = obs.location.Point, obs.location.ObservedAt, &distance
 			// Radius checks often fetch the description in the same response.
 			// Never turn a feed or coordinate cache hit into a detail request.
 			if l.Description == "" && hasDetail && detail.Description != "" {
@@ -191,7 +246,10 @@ func (p *FacebookProvider) search(ctx context.Context, input SearchInput) (Searc
 			break
 		}
 	}
-	sort.SliceStable(result.Listings, func(i, j int) bool { return *result.Listings[i].DistanceKM < *result.Listings[j].DistanceKM })
+	sort.SliceStable(result.Listings, func(i, j int) bool {
+		a, b := result.Listings[i].DistanceKM, result.Listings[j].DistanceKM
+		return a != nil && (b == nil || *a < *b)
+	})
 	if result.StopReason == "" {
 		if result.MoreCandidates {
 			result.StopReason = "source_page_limit"
@@ -205,6 +263,7 @@ func (p *FacebookProvider) search(ctx context.Context, input SearchInput) (Searc
 // City labels guide lookup order only. Preserve source order in each group
 // and keep unlabeled and neighboring cards eligible for the distance check.
 func cityFirst(cards []Listing, city string) []Listing {
+	city = strings.Join(cityParts(city), ",")
 	local := make([]Listing, 0, len(cards))
 	var rest []Listing
 	for _, card := range cards {

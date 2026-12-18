@@ -31,28 +31,39 @@ type Origin struct {
 }
 
 type SearchInput struct {
-	Query      string   `json:"query" jsonschema:"Product keywords to search for."`
-	Location   string   `json:"location,omitempty" jsonschema:"City with state and country, for example San Francisco, California, United States. Searches around the resolved city center. Supply this OR both latitude and longitude."`
-	Latitude   *float64 `json:"latitude,omitempty" jsonschema:"Exact search-center latitude. Supply longitude too; omit location."`
-	Longitude  *float64 `json:"longitude,omitempty" jsonschema:"Exact search-center longitude. Supply latitude too; omit location."`
-	Radius     float64  `json:"radius" jsonschema:"Required search radius greater than zero, up to 500 km or its equivalent in miles."`
-	RadiusUnit string   `json:"radius_unit,omitempty" jsonschema:"km or miles. Defaults to km. Distance outputs are always in km."`
-	Limit      int      `json:"limit,omitempty" jsonschema:"Maximum returned listings, 1 to 10; default 5. This alpha scans at most the first 24 source candidates, so a short result is not proof that no other nearby listings exist."`
-	MinPrice   *float64 `json:"min_price,omitempty" jsonschema:"Minimum price in the local listing currency; no currency conversion."`
-	MaxPrice   *float64 `json:"max_price,omitempty" jsonschema:"Maximum price in the local listing currency; zero means free."`
+	StrictDistance *bool    `json:"strict_distance,omitempty" jsonschema:"Default true: require a published listing point inside the radius. Set false for faster browsing with approximate city-level matches and no extra detail lookups."`
+	Address        string   `json:"address,omitempty" jsonschema:"US street address including city and state or ZIP. Sent to the US Census geocoder. Supply only one of address, location, or a coordinate pair."`
+	Query          string   `json:"query" jsonschema:"Product keywords to search for."`
+	Location       string   `json:"location,omitempty" jsonschema:"City or neighborhood with city and region, e.g. Inner Sunset, San Francisco, CA. For streets use address instead."`
+	Latitude       *float64 `json:"latitude,omitempty" jsonschema:"Exact search-center latitude. Supply longitude too; omit location."`
+	Longitude      *float64 `json:"longitude,omitempty" jsonschema:"Exact search-center longitude. Supply latitude too; omit location."`
+	Radius         float64  `json:"radius" jsonschema:"Required search radius greater than zero, up to 500 km or its equivalent in miles."`
+	RadiusUnit     string   `json:"radius_unit,omitempty" jsonschema:"km or miles. Defaults to km. distance_estimate uses this unit and distance_km stays in km."`
+	Limit          int      `json:"limit,omitempty" jsonschema:"Maximum returned listings, 1 to 10; default 5. This alpha scans at most the first 24 source candidates, so a short result is not proof that no other nearby listings exist."`
+	MinPrice       *float64 `json:"min_price,omitempty" jsonschema:"Minimum price in the local listing currency; no currency conversion."`
+	MaxPrice       *float64 `json:"max_price,omitempty" jsonschema:"Maximum price in the local listing currency; zero means free."`
 }
 
 func (s *SearchInput) Normalize() error {
-	s.Query, s.Location = strings.TrimSpace(s.Query), strings.TrimSpace(s.Location)
+	s.Query, s.Location, s.Address = strings.TrimSpace(s.Query), strings.TrimSpace(s.Location), strings.TrimSpace(s.Address)
+	if s.StrictDistance == nil {
+		s.StrictDistance = new(true)
+	}
 	if len(s.Query) == 0 || len(s.Query) > 120 || len(s.Location) > 200 {
 		return errors.New("query must be 1–120 bytes; location must be at most 200 bytes")
 	}
-	if s.Location != "" {
-		if s.Latitude != nil || s.Longitude != nil {
-			return errors.New("supply location OR latitude and longitude, not both")
+	if s.Location != "" || s.Address != "" {
+		if s.Latitude != nil || s.Longitude != nil || (s.Address != "" && s.Location != "") {
+			return errors.New("supply exactly one of location, address or a coordinate pair")
+		}
+		if s.Address != "" && (len(s.Address) > 200 || !streetStart.MatchString(s.Address)) {
+			return errors.New("supply a US street address with a house number and city/state or ZIP, or use coordinates")
+		}
+		if streetStart.MatchString(s.Location) {
+			return errors.New("use the address field for US street addresses, or supply coordinates")
 		}
 	} else if s.Latitude == nil || s.Longitude == nil || !(Point{*s.Latitude, *s.Longitude}).Valid() {
-		return errors.New("supply a city in location or a valid latitude/longitude pair")
+		return errors.New("supply a city, neighborhood, US address or a valid latitude/longitude pair")
 	}
 	if s.RadiusUnit == "" {
 		s.RadiusUnit = "km"
@@ -87,6 +98,26 @@ func (s SearchInput) RadiusKM() float64 {
 	return s.Radius
 }
 
+func (s SearchInput) Strict() bool { return s.StrictDistance == nil || *s.StrictDistance }
+
+// Use unrounded great-circle distances for filtering and sorting.
+func (l *Listing) SetDistance(km float64, unit string) {
+	l.DistanceKM = &km
+	display := km
+	if unit == "miles" {
+		display /= 1.609344
+	}
+	if display < 0.1 {
+		l.DistanceEstimate = "<0.1 " + unit
+		return
+	}
+	rounded := math.Round(display*10) / 10
+	if rounded == 1 && unit == "miles" {
+		unit = "mile"
+	}
+	l.DistanceEstimate = fmt.Sprintf("%g %s", rounded, unit)
+}
+
 type PhotoWarning struct {
 	Code              string `json:"code"`
 	RetryAfterSeconds int    `json:"retry_after_seconds,omitempty"`
@@ -102,6 +133,8 @@ type Listing struct {
 	City                  string        `json:"city,omitempty"`
 	Location              *Point        `json:"approximate_location,omitempty"`
 	LocationObservedAt    *time.Time    `json:"location_observed_at,omitempty"`
+	LocationBasis         string        `json:"location_basis,omitempty" jsonschema:"coordinates for a published approximate point, city for an unverified city-level match."`
+	DistanceEstimate      string        `json:"distance_estimate,omitempty" jsonschema:"Estimated straight-line distance from the requested origin to the published point, not travel distance."`
 	DistanceKM            *float64      `json:"distance_km,omitempty"`
 	Description           string        `json:"description,omitempty"`
 	DescriptionObservedAt *time.Time    `json:"description_observed_at,omitempty"`
@@ -121,6 +154,8 @@ type SearchResult struct {
 	RadiusKM          float64   `json:"radius_km"`
 	Listings          []Listing `json:"listings"`
 	CandidatesScanned int       `json:"candidates_scanned"`
+	CityOnly          int       `json:"city_only" jsonschema:"Returned listings matched by city only. Their individual distances are unknown."`
+	CityExcluded      int       `json:"city_excluded" jsonschema:"Excluded using city geography without checking listing coordinates."`
 	OutsideRadius     int       `json:"outside_radius"`
 	UnknownLocation   int       `json:"unknown_location"`
 	Unavailable       int       `json:"unavailable"`
