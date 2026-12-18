@@ -69,6 +69,37 @@ func TestIncompleteFeedIsNotCached(t *testing.T) {
 	}
 }
 
+func TestNewerSoldDetailExcludesListing(t *testing.T) {
+	var details atomic.Int32
+	p := fixtureProvider(t, func(w http.ResponseWriter, r *http.Request) {
+		var data object
+		switch r.FormValue("fb_api_req_friendly_name") {
+		case "CometMarketplaceSearchContentPaginationQuery":
+			edges := []object{{"node": object{"listing": fixtureListing("1", nil)}}}
+			feed := object{"edges": edges, "page_info": object{"has_next_page": false}}
+			data = object{"marketplace_search": object{"feed_units": feed}}
+		case "MarketplacePDPContainerQuery":
+			details.Add(1)
+			item := fixtureListing("1", ptr(0.01))
+			item["is_sold"] = true
+			data = object{"viewer": object{"marketplace_product_details_page": object{"target": item}}}
+		default:
+			t.Error("unexpected lookup")
+		}
+		_ = json.NewEncoder(w).Encode(object{"data": data})
+	})
+	in := SearchInput{Query: "desk", Latitude: ptr(0), Longitude: ptr(0), Radius: 5}
+	res, err := p.Search(t.Context(), in)
+	if err != nil || len(res.Listings) != 0 || res.Unavailable != 1 || res.CandidatesScanned != 1 {
+		t.Fatalf("newer sold detail should exclude the listing once: %+v %v", res, err)
+	}
+	in.Radius = 6 // New feed observation with a previously cached point.
+	res, err = p.Search(t.Context(), in)
+	if err != nil || len(res.Listings) != 1 || res.Unavailable != 0 || details.Load() != 1 {
+		t.Fatalf("stale detail should not override the fresh card: %+v %v", res, err)
+	}
+}
+
 func TestSoldTitle(t *testing.T) {
 	for _, title := range []string{"SOLD", " sold ", " [SoLd] desk", "Sold - desk"} {
 		if !soldTitle(title) {

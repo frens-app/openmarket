@@ -93,6 +93,10 @@ conclusions from source file sizes or client-side field selection.
 
 ## Offline reproduction
 
+The replay also checks listing fields against the archived Ottawa search
+and Browse pages. See the [query comparisons](../../../../apps/mcp/QUERY-COVERAGE.md)
+for results and the separate direct tests.
+
 With the Go dependencies already cached, pass a checkout of
 [Fetchaller at the reviewed commit](https://github.com/Averyy/fetchaller-mcp/tree/83b38d015933ee16944e77e386641041556e87f1)
 to `python3 replay.py /path/to/fetchaller-mcp` from this directory.
@@ -102,3 +106,11 @@ The [baseline](replay.txt) and [updated aggregate output](replay-after.txt)
 exclude addresses and listing IDs. The harness checks both Ottawa responses
 and, when the local sample is present, checks city-search detail counts and
 result IDs against the original ordering.
+
+With the original local files available, `python3 expansion.py` measures ID
+overlap when the same search expands from 2 to 10 miles. Overlap was 11/14
+for Aeron, 11/15 for standing desk and 14/15 for stroller. For Aeron the
+model enumerates all eight possible radius outcomes for three previously
+unseen IDs. At limit five the existing coordinate cache saves two to four
+detail calls under the model. Prioritizing cached IDs could displace up
+to two new results, so the production ordering remains unchanged.

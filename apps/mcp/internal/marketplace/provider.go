@@ -60,7 +60,15 @@ func (p *FacebookProvider) Search(ctx context.Context, input SearchInput) (Searc
 		return SearchResult{}, err
 	}
 	key, _ := json.Marshal(input)
-	return p.searches.get(ctx, string(key), func(ctx context.Context) (SearchResult, error) { return p.search(ctx, input) })
+	reused := true
+	result, err := p.searches.get(ctx, string(key), func(ctx context.Context) (SearchResult, error) {
+		reused = false
+		return p.search(ctx, input)
+	})
+	if err == nil {
+		result.Reused = reused
+	}
+	return result, err
 }
 
 func (p *FacebookProvider) search(ctx context.Context, input SearchInput) (SearchResult, error) {
@@ -149,6 +157,16 @@ func (p *FacebookProvider) search(ctx context.Context, input SearchInput) (Searc
 				return SearchResult{}, obs.err
 			}
 			l := obs.listing
+			// A radius lookup can reveal a sale after the feed was read.
+			// An older cached detail must not override a newer feed card.
+			detail, hasDetail := p.source.core.lookup(l.ID)
+			if hasDetail && detail.ObservedAt.After(l.ObservedAt) {
+				switch detail.Availability {
+				case "sold", "pending", "unavailable":
+					result.Unavailable++
+					continue
+				}
+			}
 			if obs.location.Point == nil {
 				result.UnknownLocation++
 				continue
@@ -161,11 +179,9 @@ func (p *FacebookProvider) search(ctx context.Context, input SearchInput) (Searc
 			l.Location, l.LocationObservedAt, l.DistanceKM = obs.location.Point, obs.location.ObservedAt, &distance
 			// Radius checks often fetch the description in the same response.
 			// Never turn a feed or coordinate cache hit into a detail request.
-			if l.Description == "" {
-				if detail, ok := p.source.core.lookup(l.ID); ok && detail.Description != "" {
-					l.Description = detail.Description
-					l.DescriptionObservedAt = detail.DescriptionObservedAt
-				}
+			if l.Description == "" && hasDetail && detail.Description != "" {
+				l.Description = detail.Description
+				l.DescriptionObservedAt = detail.DescriptionObservedAt
 			}
 			result.Listings = append(result.Listings, l)
 		}

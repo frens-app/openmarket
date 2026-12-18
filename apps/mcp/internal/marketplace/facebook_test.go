@@ -125,7 +125,7 @@ func TestRadiusAndCache(t *testing.T) {
 		t.Fatalf("incorrect filtering: %+v", result)
 	}
 	before := requests.Load()
-	if _, err = p.Search(context.Background(), input); err != nil || requests.Load() != before {
+	if repeat, err := p.Search(context.Background(), input); err != nil || requests.Load() != before || result.Reused || !repeat.Reused {
 		t.Fatalf("repeat missed cache: %v", err)
 	}
 	// Expire the short detail cache to isolate positive location reuse.
@@ -133,7 +133,7 @@ func TestRadiusAndCache(t *testing.T) {
 	input.Query = "office desk"
 	// Two known locations are reusable. The third had no point and needs
 	// another detail read now that the short cache is empty.
-	if result, err = p.Search(context.Background(), input); err != nil || requests.Load() != before+2 || len(result.Listings) != 1 || result.UnknownLocation != 1 || result.OutsideRadius != 1 {
+	if result, err = p.Search(context.Background(), input); err != nil || result.Reused || requests.Load() != before+2 || len(result.Listings) != 1 || result.UnknownLocation != 1 || result.OutsideRadius != 1 {
 		t.Fatalf("listing locations not reused: %v", err)
 	}
 }

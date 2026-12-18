@@ -138,7 +138,7 @@ func (f *Facebook) graph(ctx context.Context, operation, document string, variab
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
-	if operation == "MarketplacePDPContainerQuery" {
+	if operation == "MarketplacePDPContainerQuery" || operation == "CometMarketplaceSearchContentPaginationQuery" {
 		// Explicit negotiation disables net/http's automatic gzip decoding.
 		req.Header.Set("Accept-Encoding", "br, gzip")
 	}
@@ -209,6 +209,18 @@ func readGraphBody(resp *http.Response) ([]byte, error) {
 func decodeGraph(data []byte) (object, error) {
 	data = bytes.TrimSpace(data)
 	data = bytes.TrimPrefix(data, []byte("for (;;);"))
+	// A single successful record is common. Unmarshal validates the entire
+	// document without buffering a second copy or allocating the web resource
+	// tree in extensions. Any extra record, error or patch takes the full path.
+	var single struct {
+		Data   object `json:"data"`
+		Path   []any  `json:"path"`
+		Error  any    `json:"error"`
+		Errors []any  `json:"errors"`
+	}
+	if err := json.Unmarshal(data, &single); err == nil && single.Data != nil && single.Path == nil && single.Error == nil && len(single.Errors) == 0 {
+		return single.Data, nil
+	}
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	root := object{}
 	seen := false

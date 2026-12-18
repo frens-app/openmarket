@@ -18,15 +18,18 @@ type diagnosticTransport struct {
 
 func (d diagnosticTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	response, err := d.transport.RoundTrip(r)
-	if err != nil {
+	if err != nil || response.StatusCode != http.StatusOK {
 		return response, err
 	}
-	body, err := io.ReadAll(io.LimitReader(response.Body, 5_000_001))
+	body, err := readGraphBody(response)
 	response.Body.Close()
 	if err != nil {
 		return nil, err
 	}
 	response.Body = io.NopCloser(bytes.NewReader(body))
+	response.Header.Del("Content-Encoding")
+	response.Header.Del("Content-Length")
+	response.ContentLength = int64(len(body))
 	// Retain source error metadata only. Never log request cookies, tokens, or listings.
 	dec := json.NewDecoder(bytes.NewReader(bytes.TrimPrefix(bytes.TrimSpace(body), []byte("for (;;);"))))
 	for {

@@ -67,3 +67,28 @@ func TestGraphBodyRejectsInvalidData(t *testing.T) {
 		}
 	}
 }
+
+func TestFeedEncoding(t *testing.T) {
+	data := []byte(`{"data":{"marketplace_search":{"feed_units":{"edges":[{"node":{"listing":{"id":"17","marketplace_listing_title":"Desk"}}}],"page_info":{"has_next_page":false}}}}}`)
+	for _, encoding := range []string{"br", "gzip", "identity"} {
+		t.Run(encoding, func(t *testing.T) {
+			wire := encodeDetail(t, encoding, data)
+			p := fixtureProvider(t, func(w http.ResponseWriter, r *http.Request) {
+				if r.Header.Get("Accept-Encoding") != "br, gzip" {
+					t.Error("missing feed compression negotiation")
+				}
+				w.Header().Set("Content-Encoding", encoding)
+				_, _ = w.Write(wire)
+			})
+			for _, diagnostic := range []bool{false, true} {
+				if diagnostic {
+					p.source.client.Transport = diagnosticTransport{t, http.DefaultTransport}
+				}
+				page, err := p.source.SearchPage(t.Context(), SearchInput{Query: "desk", Radius: 5}, Origin{})
+				if err != nil || len(page.Listings) != 1 || page.Listings[0].ID != "17" {
+					t.Fatalf("diagnostic=%t: unexpected feed %+v %v", diagnostic, page, err)
+				}
+			}
+		})
+	}
+}

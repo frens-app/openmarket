@@ -59,19 +59,24 @@ func run(logger *slog.Logger) error {
 		config.RequestInterval = time.Duration(ms) * time.Millisecond
 	}
 	providers := map[string]marketplace.Provider{"facebook": marketplace.NewFacebookProvider(marketplace.NewFacebook(config, logger))}
-	httpServer := &http.Server{Addr: net.JoinHostPort("", port), Handler: server.New(providers, key, logger), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 55 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}
+	capture, closeAnalytics := newAnalytics(os.Getenv("MCP_POSTHOG_PROJECT_TOKEN"), os.Getenv("MCP_POSTHOG_REGION"), logger)
+	defer closeAnalytics()
+	httpServer := &http.Server{Addr: net.JoinHostPort("", port), Handler: server.New(providers, key, logger, capture), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 55 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	go func() {
-		<-ctx.Done()
-		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	logger.Info("server_started", "port", port, "marketplaces", []string{"facebook"}, "database", false, "analytics_enabled", capture != nil, "facebook_proxy_enabled", config.ProxyURL != nil, "request_interval_ms", config.RequestInterval.Milliseconds())
+	stopped := make(chan error, 1)
+	go func() { stopped <- httpServer.ListenAndServe() }()
+	select {
+	case err := <-stopped:
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
+		}
+		return err
+	case <-ctx.Done():
+		// Drain active requests before the deferred analytics flush.
+		shutdown, cancel := context.WithTimeout(context.Background(), httpServer.WriteTimeout)
 		defer cancel()
-		_ = httpServer.Shutdown(shutdown)
-	}()
-	logger.Info("server_started", "port", port, "marketplaces", []string{"facebook"}, "database", false, "facebook_proxy_enabled", config.ProxyURL != nil, "request_interval_ms", config.RequestInterval.Milliseconds())
-	err = httpServer.ListenAndServe()
-	if errors.Is(err, http.ErrServerClosed) {
-		return nil
+		return httpServer.Shutdown(shutdown)
 	}
-	return err
 }

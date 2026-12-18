@@ -94,6 +94,20 @@ func (w *windowTransport) compare(ctx context.Context, client *http.Client, want
 	return match, n, nil
 }
 
+func meteredDirectTransport(f *Facebook) *http.Transport {
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	tr.Proxy = nil
+	dial := tr.DialContext
+	tr.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		c, err := dial(ctx, network, addr)
+		if err != nil {
+			return nil, err
+		}
+		return &meteredConn{c, &f.proxyBytes}, nil
+	}
+	return tr
+}
+
 // Opt in with MCP_WINDOW_PROBE=direct or proxy and MCP_WINDOW_KIB=0,4,8,16.
 // One search and one full/partial pair, sequentially, with no retry on errors.
 func TestWindowProbe(t *testing.T) {
@@ -118,16 +132,7 @@ func TestWindowProbe(t *testing.T) {
 	if mode == "proxy" {
 		tr = f.client.Transport.(*http.Transport)
 	} else {
-		tr = http.DefaultTransport.(*http.Transport).Clone()
-		tr.Proxy = nil
-		dial := tr.DialContext
-		tr.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
-			c, err := dial(ctx, network, addr)
-			if err != nil {
-				return nil, err
-			}
-			return &meteredConn{c, &f.proxyBytes}, nil
-		}
+		tr = meteredDirectTransport(f)
 	}
 	defer tr.CloseIdleConnections()
 	tr.HTTP2 = &http.HTTP2Config{MaxReceiveBufferPerStream: kib * 1024}

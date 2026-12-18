@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -20,7 +21,7 @@ func (fixtureProvider) Search(_ context.Context, in marketplace.SearchInput) (ma
 	if err := in.Normalize(); err != nil {
 		return marketplace.SearchResult{}, err
 	}
-	return marketplace.SearchResult{Listings: []marketplace.Listing{}, Warnings: []string{}, Origin: marketplace.Origin{Point: marketplace.Point{Latitude: 1, Longitude: 2}, Source: "coordinates"}, RadiusKM: in.RadiusKM(), ObservedAt: time.Now()}, nil
+	return marketplace.SearchResult{CandidatesScanned: 3, OutsideRadius: 2, PriceExcluded: 1, Reused: true, StopReason: "source_exhausted", Listings: []marketplace.Listing{}, Warnings: []string{}, Origin: marketplace.Origin{Point: marketplace.Point{Latitude: 1, Longitude: 2}, Source: "coordinates"}, RadiusKM: in.RadiusKM(), ObservedAt: time.Now()}, nil
 }
 func (fixtureProvider) GetListing(_ context.Context, id string) (marketplace.Listing, error) {
 	if id == "456" {
@@ -34,11 +35,25 @@ type authTransport struct{ key string }
 func (t authTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	r = r.Clone(r.Context())
 	r.Header.Set("Authorization", "Bearer "+t.key)
+	r.Header.Set("X-OpenMarket-Smoke", "1")
 	return http.DefaultTransport.RoundTrip(r)
 }
 func TestMCPHTTP(t *testing.T) {
 	const key = "test-key-abcdefghijklmnopqrstuvwxyz"
-	ts := httptest.NewServer(New(map[string]marketplace.Provider{"facebook": fixtureProvider{}}, key, slog.New(slog.NewTextHandler(io.Discard, nil))))
+	type event struct {
+		name  string
+		props map[string]any
+	}
+	events := make(chan event, 10)
+	capture := func(name string, props map[string]any) {
+		response, ok := props["response_ms"].(float64)
+		tool, timed := props["duration_ms"].(int64)
+		if !ok || !timed || response < float64(tool) || props["response_status"] != "flushed" {
+			t.Errorf("bad timing on %s: %+v", name, props)
+		}
+		events <- event{name, props}
+	}
+	ts := httptest.NewServer(New(map[string]marketplace.Provider{"facebook": fixtureProvider{}}, key, slog.New(slog.NewTextHandler(io.Discard, nil)), capture))
 	defer ts.Close()
 	r, err := http.Post(ts.URL+"/mcp", "application/json", nil)
 	if err != nil {
@@ -84,14 +99,40 @@ func TestMCPHTTP(t *testing.T) {
 			}
 		}
 	}
-	result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "search_listings", Arguments: map[string]any{"query": "desk", "latitude": 1, "longitude": 2, "radius": 5}})
+	result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "search_listings", Arguments: map[string]any{"query": "private-desk", "latitude": 1, "longitude": 2, "radius": 2, "radius_unit": "miles", "max_price": 101}})
 	if err != nil || result.IsError || result.StructuredContent == nil {
 		t.Fatalf("search: %v %+v", err, result)
+	}
+	rawSearch, err := json.Marshal(result.StructuredContent)
+	var output SearchOutput
+	if err != nil || json.Unmarshal(rawSearch, &output) != nil || output.FilteredOut != 3 || output.RadiusChecked != 2 || !strings.Contains(output.FilterSummary, "2-mile radius") || !strings.Contains(output.FilterSummary, "1 outside the price filter") || strings.Contains(string(rawSearch), "reused") {
+		t.Fatalf("bad structured summary: %s", rawSearch)
+	}
+	if len(result.Content) != 1 {
+		t.Fatalf("missing text fallback: %+v", result.Content)
+	}
+	fallback, ok := result.Content[0].(*mcp.TextContent)
+	if !ok || !strings.Contains(fallback.Text, output.FilterSummary) {
+		t.Fatal("missing filter summary in text fallback")
+	}
+	got := <-events
+	if got.name != "mcp_search_completed" || got.props["surface"] != "mcp" || got.props["is_smoke"] != true || got.props["search_reused"] != true || got.props["price_filter_applied"] != true || got.props["returned"] != 0 || got.props["filtered_out"] != 3 || got.props["radius_checked"] != 2 || got.props["outside_radius"] != 2 || got.props["price_excluded"] != 1 {
+		t.Fatalf("wrong event %+v", got)
+	}
+	payload, _ := json.Marshal(got.props)
+	for _, private := range []string{"private-desk", "latitude", "longitude", "max_price", "filter_summary", "\"listings\":"} {
+		if strings.Contains(string(payload), private) {
+			t.Fatal("exposed search content in analytics")
+		}
 	}
 	for _, args := range []map[string]any{{"query": "desk", "radius": 5}, {"query": "desk", "location": "Paris", "radius": 5, "marketplace": "vinted"}} {
 		result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "search_listings", Arguments: args})
 		if err != nil || !result.IsError {
 			t.Fatalf("expected tool error: %v %+v", err, result)
+		}
+		failed := <-events
+		if failed.name != "mcp_search_failed" || failed.props["filtered_out"] != nil || failed.props["returned"] != nil {
+			t.Fatalf("error counted as search: %+v", failed)
 		}
 	}
 	result, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "get_listing", Arguments: map[string]any{"listing_id": "123"}})
@@ -106,5 +147,11 @@ func TestMCPHTTP(t *testing.T) {
 	var detail DetailOutput
 	if err != nil || json.Unmarshal(raw, &detail) != nil || detail.Listing.Title != "Desk" || detail.Listing.PhotoWarning == nil || detail.Listing.PhotoWarning.RetryAfterSeconds != 120 {
 		t.Fatalf("missing partial detail or photo warning: %s", raw)
+	}
+	if failed := <-events; failed.name != "mcp_listing_failed" || failed.props["outcome"] != "upstream_throttled" {
+		t.Fatalf("missing listing failure: %+v", failed)
+	}
+	if partial := <-events; partial.name != "mcp_listing_retrieved" || partial.props["outcome"] != "partial_photos_upstream_throttled" {
+		t.Fatalf("missing partial listing: %+v", partial)
 	}
 }

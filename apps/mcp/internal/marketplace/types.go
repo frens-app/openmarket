@@ -114,6 +114,9 @@ type Listing struct {
 }
 
 type SearchResult struct {
+	// Used for analytics only. Cache hits and coalesced calls return the
+	// same public observation as the original search.
+	Reused            bool      `json:"-"`
 	Origin            Origin    `json:"origin"`
 	RadiusKM          float64   `json:"radius_km"`
 	Listings          []Listing `json:"listings"`

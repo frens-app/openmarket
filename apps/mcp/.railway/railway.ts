@@ -8,7 +8,12 @@ export default defineRailway(() => project("openmarket", {
     healthcheck: "/health",
     healthcheckTimeout: 30,
     replicas: 1,
-    env: { MCP_API_KEY: preserve(), FACEBOOK_PROXY_URL: preserve() },
+    env: {
+      MCP_API_KEY: preserve(),
+      FACEBOOK_PROXY_URL: preserve(),
+      MCP_POSTHOG_PROJECT_TOKEN: preserve(),
+      MCP_POSTHOG_REGION: preserve(),
+    },
     build: { builder: "DOCKERFILE", dockerfilePath: "Dockerfile" },
     deploy: { restartPolicyType: "ON_FAILURE", restartPolicyMaxRetries: 3 },
   })],

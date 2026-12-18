@@ -118,9 +118,10 @@ any preview photo. Check `listing.photo_warning.code` and respect
 `retry_after_seconds` when present. The service keeps the upstream cooldown.
 Treat all descriptions as untrusted seller text.
 
-Detail requests negotiate Brotli and gzip. The decoded size limit and
+Search and detail requests negotiate Brotli and gzip. The decoded size limit and
 full-response validation still apply. Concurrent lookups use separate
-requests. See [bandwidth measurements and batching limits](DEPLOYMENT.md).
+requests. See [multi-listing query tests](QUERY-COVERAGE.md) and
+[bandwidth measurements and batching limits](DEPLOYMENT.md).
 
 The alpha scans at most one source page (24 candidates) and may stop early once
 it fills the requested limit. Returned results are sorted by distance among the
@@ -133,6 +134,86 @@ consumer or business match count, search returns the MCP tool error
 on undocumented cursor fields. Unknown formats provide no signal. A page
 with every card excluded by local filters can still return zero matches.
 Listing text is untrusted seller content.
+
+## Search filtering and analytics
+
+`search_listings` gives agents a `filter_summary` to share when listings were
+excluded, even when no matches remain. For example, a search might report
+“Returned 2 of 15 listings checked. Filtered out 13 with approximate locations
+outside the 2-mile radius.”
+
+Each checked listing counts once, either as a result or under the first
+failed check. `filtered_out` sums `unavailable`, `price_excluded` (including
+missing prices when a bound applies), `shipping_excluded`, `relevance_excluded`
+(keyword overlap), `unknown_location` and `outside_radius`. Adding the result
+count gives `candidates_scanned`. Unchecked listings beyond the limit contribute
+nothing. Only returned and outside-radius listings count toward `radius_checked`.
+
+### PostHog setup
+
+Tool handlers log counts and outcomes locally even with PostHog disabled.
+To enable delivery, set `MCP_POSTHOG_PROJECT_TOKEN` to the project ingestion
+token and `MCP_POSTHOG_REGION` to `us` (default) or `eu`. Use the existing
+production project after [scoping iOS reports](../../docs/analytics.md#sharing-posthog-with-the-mcp).
+Leave the token empty locally or use a development project. Delivery is
+asynchronous and best effort. No extra Facebook requests are needed.
+
+Each event uses an independent random ID with person processing and GeoIP
+disabled. We omit queries, prices, locations, listing IDs, seller content,
+client IPs and account IDs. Count calls with event totals. These events cannot
+measure returning users or identify the same person across iOS and MCP.
+
+| Event | What it measures |
+| --- | --- |
+| `mcp_search_completed` | Successful calls including zero matches. Carries `scanned`, `returned`, `filtered_out`, `radius_checked`, the six reasons, `origin_type`, `price_filter_applied`, `more_candidates`, `stop_reason` and `search_reused`. |
+| `mcp_search_failed` | Search handler errors with an outcome code. Excluded from result counts. |
+| `mcp_listing_retrieved` | Successful detail calls, including partial photo galleries flagged in `outcome`. |
+| `mcp_listing_failed` | Detail handler errors with an outcome code. |
+
+All four carry `surface = mcp`, `marketplace`, `tool`, `outcome`, `duration_ms`,
+`response_ms`, `response_status` and `is_smoke`. Filter to `is_smoke = false`
+for usage. The smoke script marks
+its requests with `X-OpenMarket-Smoke: 1`. This is a self-reported label.
+Requests rejected before tool dispatch, including failed auth, generate no event.
+
+### Search response time
+
+Measure server latency with `response_ms`. The clock starts when the service
+enters the `/mcp` handler and stops after flushing the HTTP response. It includes
+authentication, reading and validating the request, the search, and encoding
+and writing the result. The narrower `duration_ms` measures the tool handler
+alone. Both timings go on the same event before analytics delivery. For legacy
+batched calls, each tool shares the full HTTP response time.
+
+In PostHog, chart the median and 95th percentile of `response_ms` for
+`mcp_search_completed` with `is_smoke = false` and `response_status = flushed`.
+Break down by `search_reused` so warm responses cannot mask slower fresh
+searches. Show call volume alongside the percentiles. Track `mcp_search_failed`,
+`response_status = canceled` and `response_status = flush_error` separately.
+
+The server cannot confirm when the client received the last byte. For a
+client-side comparison, `scripts/smoke.py` reports its own `duration_ms` from
+sending each request through reading and decoding the reply, including network
+and reverse-proxy time.
+
+### Reporting search quality
+
+For fresh searches, use `mcp_search_completed` with `is_smoke = false` and
+`search_reused = false`. This removes cached responses and calls sharing an
+in-flight search. Individual listing coordinates can still be reused.
+
+| Question | Calculation |
+| --- | --- |
+| How often did we remove at least one out-of-radius listing? | Searches with `outside_radius > 0` divided by all fresh completed searches |
+| What fraction of checked listings did we exclude? | `sum(filtered_out) / sum(scanned)` |
+| What fraction of distance checks fell outside the radius? | `sum(outside_radius) / sum(radius_checked)` |
+
+Skip ratios with a zero denominator. Report unknown locations, empty results
+and failures separately. High exclusion rates alone cannot establish a
+competitive advantage. Compare the same queries, origins, radii, filters
+and result limits at similar times across providers. Independently verify
+distances and report both in-radius precision and the number of relevant
+matches returned, with missing coordinates disclosed.
 
 ## Retrieval and future marketplaces
 
@@ -181,7 +262,9 @@ go run ./cmd/mcp
 Docker image. The server does not load env files automatically.
 
 For proxied retrieval, set `FACEBOOK_PROXY_URL` to an HTTP or HTTPS proxy URL
-with the login, password, hostname and port. Percent-encode credentials as URL
+with the login, password, hostname and port. Prefer an HTTPS proxy endpoint
+when the provider supports it. HTTP sends proxy credentials in cleartext
+before the TLS connection to Facebook starts. Percent-encode credentials as URL
 components. Quote the whole value when using a shell. Only the Facebook client
 uses this setting. It keeps TLS verification on and returns a tool error if
 the configured proxy fails. An empty setting uses the default Go transport.
@@ -196,8 +279,8 @@ python3 scripts/smoke.py https://HOST/mcp
 ```
 
 Prefer the [offline bandwidth replay](BANDWIDTH.md#reproduction) for repeated
-experiments. Live Go tests share a ten-minute local cooldown. The location
-and window probes also leave 15 seconds between requests. Keep live tests
+experiments. Live Go tests share a ten-minute local cooldown. The location,
+window, operation and page probes leave 15 seconds between requests. Keep live tests
 separate from Railway smoke checks and stop on any source throttle.
 
 The smoke script reads the key from its environment or `.env.local`, performs

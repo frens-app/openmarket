@@ -4,6 +4,7 @@ package marketplace
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"io"
@@ -15,6 +16,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"github.com/andybalholm/brotli"
 )
 
 type recordedTransport func(*http.Request) []byte
@@ -34,6 +37,16 @@ func recordedSource(rt recordedTransport) *Facebook {
 }
 
 func TestAuditFeeds(t *testing.T) {
+	for _, name := range []string{"search_page_ottawa_kayak", "browse_page_ottawa"} {
+		raw, err := os.ReadFile(filepath.Join(os.Getenv("AUDIT_FEEDS"), name+".trimmed.html"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		c := coverageOf(t, raw, true)
+		if len(c.cards) == 0 || c.pairs == 0 || len(c.points) > 0 || len(c.descriptions) > 0 {
+			t.Fatalf("unexpected listing coverage in %s", name)
+		}
+	}
 	for _, kind := range []string{"replay", "withheld"} {
 		raw, err := os.ReadFile(filepath.Join(os.Getenv("AUDIT_FEEDS"), "search_"+kind+"_ottawa_kayak.json"))
 		if err != nil {
@@ -53,6 +66,24 @@ func TestAuditFeeds(t *testing.T) {
 			t.Fatal(e)
 		}
 		t.Logf("feed=%s c2c=%d b2c=%d", kind, counts.C2C.IT, counts.B2C.IT)
+		if kind == "replay" {
+			for _, level := range []int{4, 6} {
+				var gz, br bytes.Buffer
+				z, err := gzip.NewWriterLevel(&gz, level)
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, w := range []io.WriteCloser{z, brotli.NewWriterLevel(&br, level)} {
+					if _, err := w.Write(raw); err != nil {
+						t.Fatal(err)
+					}
+					if err := w.Close(); err != nil {
+						t.Fatal(err)
+					}
+				}
+				t.Logf("offline feed bytes raw=%d level=%d gzip=%d brotli=%d", len(raw), level, gz.Len(), br.Len())
+			}
+		}
 		if kind == "withheld" {
 			if ErrorCode(err) != "upstream_incomplete_results" {
 				t.Fatalf("expected incomplete feed error, got %v", err)

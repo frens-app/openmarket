@@ -7,9 +7,15 @@ import os
 from pathlib import Path
 import sys
 import time
+from urllib.parse import urlsplit
 import urllib.request
 
 endpoint = sys.argv[1]
+url = urlsplit(endpoint)
+local_http = url.scheme == 'http' and url.hostname in {'localhost', '127.0.0.1', '::1'}
+if not url.hostname or url.username is not None or (url.scheme != 'https' and not local_http):
+    sys.exit('Use HTTPS for the MCP endpoint or HTTP on loopback only.')
+
 key = os.environ.get('MCP_API_KEY')
 if not key:
     for line in (Path(__file__).resolve().parents[1] / '.env.local').read_text().splitlines():
@@ -21,7 +27,13 @@ protocol = '2025-11-25'
 def rpc(method, params):
     global serial
     serial += 1
-    request = urllib.request.Request(endpoint, data=json.dumps({'jsonrpc': '2.0', 'id': serial, 'method': method, 'params': params}).encode(), headers={'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json', 'Accept': 'application/json, text/event-stream', 'MCP-Protocol-Version': protocol})
+    request = urllib.request.Request(endpoint, data=json.dumps({
+        'jsonrpc': '2.0', 'id': serial, 'method': method, 'params': params,
+    }).encode(), headers={
+        'X-OpenMarket-Smoke': '1', 'Content-Type': 'application/json',
+        'Accept': 'application/json, text/event-stream', 'MCP-Protocol-Version': protocol,
+    })
+    request.add_unredirected_header('Authorization', 'Bearer ' + key)
     start = time.monotonic()
     with urllib.request.urlopen(request, timeout=60) as response:
         value = json.load(response)
@@ -45,6 +57,12 @@ for label, args in queries + [('warm_coordinates', queries[1][1])]:
         print(json.dumps({'check': label, 'duration_ms': ms, 'error': result['content']}))
         sys.exit(1)
     data = result['structuredContent']
+    reasons = ('outside_radius', 'unknown_location', 'unavailable', 'price_excluded',
+               'shipping_excluded', 'relevance_excluded')
+    assert data['filter_summary']
+    assert sum(data[field] for field in reasons) == data['filtered_out']
+    assert data['filtered_out'] + len(data['listings']) == data['candidates_scanned']
+    assert data['radius_checked'] == data['outside_radius'] + len(data['listings'])
     expected_radius = args['radius'] * (1.609344 if args.get('radius_unit') == 'miles' else 1)
     assert math.isclose(data['radius_km'], expected_radius)
     if 'latitude' in args:
@@ -66,7 +84,7 @@ for label, args in queries + [('warm_coordinates', queries[1][1])]:
         assert abs(distance - listing['distance_km']) < 1e-6
     if data['listings'] and first is None:
         first = data['listings'][0]['id']
-    print(json.dumps({'check': label, 'duration_ms': ms, 'returned': len(data['listings']), 'scanned': data['candidates_scanned'], 'outside_radius': data['outside_radius'], 'unknown_location': data['unknown_location'], 'radius_km': data['radius_km'], 'max_distance_km': max((l['distance_km'] for l in data['listings']), default=None), 'stop_reason': data['stop_reason'], 'origin': data['origin']}))
+    print(json.dumps({'check': label, 'duration_ms': ms, 'returned': len(data['listings']), 'scanned': data['candidates_scanned'], 'filtered_out': data['filtered_out'], 'outside_radius': data['outside_radius'], 'unknown_location': data['unknown_location'], 'radius_km': data['radius_km'], 'max_distance_km': max((l['distance_km'] for l in data['listings']), default=None), 'stop_reason': data['stop_reason'], 'origin': data['origin']}))
 if first is None:
     sys.exit('No listings returned, cannot verify detail or any distances')
 result, ms = rpc('tools/call', {'name': 'get_listing', 'arguments': {'listing_id': first}})
