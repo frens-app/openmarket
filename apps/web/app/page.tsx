@@ -32,7 +32,7 @@ const FEATURES = [
 const FAQ: { q: string; a: string }[] = [
   {
     q: "What is Openmarket MCP?",
-    a: "Openmarket MCP lets an AI assistant search public Facebook Marketplace listings by location, radius, and price and look up individual listings. Connect to https://mcp.openmarket.io/mcp using Streamable HTTP with authentication set to None.",
+    a: "Openmarket MCP lets an AI assistant search public Facebook Marketplace listings by location, radius, and price and look up individual listings. Paste https://mcp.openmarket.io/mcp into your assistant’s MCP settings.",
   },
   {
     q: "Where can I download Openmarket?",
