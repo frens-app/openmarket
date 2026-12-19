@@ -5,23 +5,54 @@ import { useState } from "react";
 export function Connect({ endpoint }: { endpoint: string }) {
   const choices = [
     { name: "For your agent", value: endpoint, help: "Paste this link into your agent’s MCP settings." },
+    {
+      name: "ChatGPT", value: endpoint, settings: "https://chatgpt.com/plugins",
+      open: "Open ChatGPT Plugins",
+      help: "Select +, then Add custom MCP server. Paste the link, name it Openmarket, and install it.",
+      guide: "/mcp/chatgpt",
+    },
+    {
+      name: "Claude", value: endpoint, settings: "https://claude.ai/customize/connectors",
+      open: "Open Claude Connectors",
+      help: "Select Add, then Add custom connector. Paste the link and follow the prompts.",
+      guide: "/mcp/claude",
+    },
+    {
+      name: "Gemini", value: endpoint, settings: "https://gemini.google.com/apps",
+      open: "Open Gemini Connected Apps",
+      help: "On the web, paste the link under Custom apps and select Next. Requires an eligible US personal account.",
+      guide: "https://support.google.com/gemini/answer/17209137",
+    },
     { name: "Claude Code", value: "claude mcp add --transport http openmarket " + endpoint, help: "Run this command in your project directory. Open Claude Code and use /mcp to check the connection." },
     { name: "Codex", value: "codex mcp add openmarket --url " + endpoint, help: "Run this command in your terminal, then open a new Codex session and use /mcp to check the connection." },
   ];
   const [selected, select] = useState(0);
   const current = choices[selected];
   return (
-    <div>
-      <div className="flex flex-wrap gap-2">
+    <div className="@container">
+      <div role="group" aria-label="Choose your agent"
+        className="grid grid-cols-[auto_auto_auto] gap-1.5 @min-[540px]:grid-cols-[repeat(6,auto)]">
         {choices.map(({ name }, i) => (
-          <button key={name} aria-pressed={selected === i} onClick={() => select(i)}
-            className="cursor-pointer rounded-full border border-white/15 px-2 py-2 text-sm max-[360px]:text-xs sm:px-4 font-semibold text-gray-300 hover:border-accent aria-pressed:border-accent/40 aria-pressed:bg-accent/10 aria-pressed:text-accent">
+          <button type="button" key={name} aria-pressed={selected === i} onClick={() => select(i)}
+            className="cursor-pointer rounded-full border border-white/15 whitespace-nowrap px-1 py-2 text-xs @min-[340px]:text-sm font-semibold text-gray-300 hover:border-accent aria-pressed:border-accent/40 aria-pressed:bg-accent/10 aria-pressed:text-accent">
             {name}
           </button>
         ))}
       </div>
-      <Snippet value={current.value} />
-      <p className="text-sm leading-6 text-gray-300">{current.help}</p>
+      <Snippet key={current.name} value={current.value} />
+      <p className="text-sm leading-6 text-gray-300" aria-live="polite">
+        {current.help}
+      </p>
+      {current.settings && (
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold">
+          <a className="text-accent hover:underline" href={current.settings} target="_blank" rel="noopener noreferrer">
+            {current.open} ↗
+          </a>
+          <a className="text-gray-300 underline underline-offset-4 hover:text-white" href={current.guide}>
+            Setup guide
+          </a>
+        </div>
+      )}
     </div>
   );
 }

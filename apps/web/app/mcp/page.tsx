@@ -31,7 +31,7 @@ export default function McpPage() {
             Search <span className="text-accent">local listings</span> with&nbsp;AI.
           </h1>
           <p className="mt-4 max-w-lg text-lg leading-7 text-gray-300">
-            Ask ChatGPT, Claude, or Codex to find nearby deals, compare prices, and check listing details.
+            Ask ChatGPT, Claude, or Gemini to find nearby deals, compare prices, and check listing details.
           </p>
           <section id="connect" aria-label="Connect Openmarket" className="mt-4 scroll-mt-20 sm:mt-6">
             <Connect endpoint={endpoint} />
@@ -57,8 +57,7 @@ export default function McpPage() {
           ))}
         </ul>
         <p className="mt-6 leading-7 text-gray-400">
-          You can use Claude, Claude Code, Codex, Cursor, or ChatGPT if your plan and
-          workspace support custom MCP connections.
+          Openmarket works with assistants that support custom MCP connections. Availability depends on your account, region, and workspace settings.
         </p>
       </section>
       <nav aria-label="MCP guides" className="mx-auto grid max-w-6xl gap-4 px-5 pt-12 sm:grid-cols-2 lg:grid-cols-4">
