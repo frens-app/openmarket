@@ -21,6 +21,7 @@ export type Guide = {
    */
   howTo: { name: string; text: string }[];
   readingMinutes: number;
+  cta?: { title: string; body: string; href: string; label: string };
   /**
    * Unsubstantiated or unfinished. Reachable by URL for review, but kept out of
    * the index, the sitemap and llms.txt, and served `noindex`.
@@ -38,35 +39,57 @@ export const GUIDES: Guide[] = [
     slug: "introducing-openmarket-mcp",
     title: "Introducing Openmarket MCP: Search Facebook Marketplace with your AI assistant",
     description:
-      "Ask for a desk that fits your room, your budget, and the trip home. Here’s how to search nearby listings and check the details in one conversation.",
+      "Search Facebook Marketplace with ChatGPT, Claude or Codex. See how Openmarket filtered 19 of 24 listings in a one-mile search for desks in Portland.",
     date: "2026-12-18",
-    lastVerified: "2026-12-18",
+    lastVerified: "2026-12-19",
     author: "Brian Li",
-    readingMinutes: 1,
+    readingMinutes: 2,
+    cta: {
+      title: "Try a search in your own neighborhood",
+      body: "Connect your assistant to Openmarket and ask for nearby listings. No Facebook login or API key required.",
+      href: "/mcp#connect",
+      label: "Connect Openmarket MCP",
+    },
     faq: [],
     howTo: [],
     html: `
 <p>You’ve got 42 inches of wall space, $100 to spend, and a friend with a car for the afternoon. Finding a used desk is easy. Figuring out which ones fit usually means opening a dozen listings and hunting for dimensions.</p>
 
-<p>Today we’re introducing <a href="/mcp">Openmarket MCP</a>. It gives Claude, Codex, and other compatible AI agents read-only access to public Facebook Marketplace listings. Ask your agent to search nearby, then send it back to check the details that matter to you.</p>
+<p>Today we’re introducing <a href="/mcp">Openmarket MCP</a>. It gives ChatGPT, Claude, Codex, and other compatible AI agents read-only access to public Facebook Marketplace listings. Ask your agent to search nearby, then send it back to check the details that matter to you.</p>
 
 <h2>Start with the trip you’re willing to make</h2>
 
-<p>“Find desks for $100 or less within five miles of Portland, Oregon. Show me the asking prices and links.”</p>
+<p>“Search Facebook Marketplace for ‘desk’ within five miles of Portland, Oregon. Show up to ten listings for $100 or less with asking prices, distances and links.”</p>
 
-<p>Openmarket searches public listings and checks each result against your radius. A city name starts the search at the city center. If you’re picking up the car across town, give your assistant coordinates for a closer starting point. Listing locations are approximate, so check the actual pickup spot before heading out.</p>
+<p>Openmarket starts at the city center. You can also use a neighborhood, a US street address or coordinates. By default, it keeps only listings whose approximate published location falls inside your radius. Distances are straight-line estimates. Check the pickup spot before heading out.</p>
+<p>If you just want to browse, ask for fast mode (<code>strict_distance=false</code>). It can include listings matched by city alone. Those may be outside your radius and have no distance estimate.</p>
+
+<h2>What changed when we narrowed the search to one mile?</h2>
+<p>We ran both searches on December 19, 2026, using the public Openmarket MCP server. We kept the same Portland city center, keyword, $100 cap and ten-result limit, with strict distance on.</p>
+<div class="table-scroll">
+<table>
+  <caption>Two searches for “desk” in Portland, Oregon</caption>
+  <thead><tr><th scope="col">Radius</th><th scope="col">Checked</th><th scope="col">Outside radius</th><th scope="col">Returned</th><th scope="col">Response time</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">5 miles</th><td>10</td><td>0</td><td>10</td><td>10.6 seconds</td></tr>
+    <tr><th scope="row">1 mile</th><td>24</td><td>19</td><td>5</td><td>12.2 seconds</td></tr>
+  </tbody>
+</table>
+</div>
+<p>The five-mile search stopped as soon as it found ten results. At one mile, Openmarket checked the full page of 24 candidates and excluded 19 for distance. Ask your assistant for the filter summary to see those counts on your own search.</p>
+<p>We timed one request per radius from sending the search to receiving the response. Each search covered at most one page. Inventory and response times vary.</p>
 
 <h2>Then ask what fits</h2>
 
-<p>“Read the descriptions. Which desks are 42 inches wide or less? Put the ones with no measurements in a separate list.”</p>
+<p>“Read the descriptions. Skip desk converters. Which desks are 42 inches wide or less? Put the ones with no measurements in a separate list.”</p>
 
-<p>That last sentence is useful. A seller who writes “compact desk” might have the perfect one. Now you know which sellers to ask for a measurement. Follow the original listing links to message them yourself. You’re the only one who can send a message or make an offer.</p>
+<p>Two of our five nearby listings were desk converters. Another was a $100 sit/stand desk listed as 48 inches wide. All three were close enough, but none solved our 42-inch problem. For listings without dimensions, ask the seller for a measurement. Follow the original listing links to message them yourself. You’re the only one who can send a message or make an offer.</p>
 
 <h2>Connect once, then ask in your own words</h2>
 
 <p>The Model Context Protocol (MCP) gives compatible assistants a way to use tools like Openmarket. Search and listing details are free with shared usage limits. You don’t need a Facebook login, an Openmarket account, or an API key.</p>
 
-<p><a href="/mcp">Connect Openmarket to your assistant →</a></p>
+<p>Follow the setup guide for <a href="/mcp/chatgpt">ChatGPT</a>, <a href="/mcp/claude">Claude</a> or <a href="/mcp/codex">Codex</a>. For other compatible assistants, <a href="/mcp#connect">copy the Openmarket server URL</a>.</p>
 <p>Prefer to browse the photos yourself? <a href="/">Openmarket for iPhone</a> shows travel times and nearby price comparisons as you scroll.</p>
 `,
   },
@@ -232,7 +255,8 @@ export const GUIDES: Guide[] = [
 
 <h2>A shorter version of all of this</h2>
 <p>Openmarket shows local listings only. Accurate distance filtering is on by default — no filter panel, no "Suggested," no shipped listings from three states away mixed into your results. No ads.</p>
-<p><a href="/">Try Openmarket →</a></p>
+<p><a href="/">Try Openmarket on iPhone →</a></p>
+<p>Prefer to search in an AI assistant? <a href="/mcp#how-it-works">Openmarket MCP checks the radius by default</a>. See <a href="/guides/introducing-openmarket-mcp">what happened when we searched for desks within one mile</a>.</p>
 
 <aside class="method">
   <p class="method-label">How we researched this</p>

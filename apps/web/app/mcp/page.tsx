@@ -1,23 +1,16 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { JsonLd } from "@/components/ui";
 import { SITE } from "@/lib/site";
 import { Connect } from "./connect";
 import { Example } from "./example";
-import { endpoint } from "./shared";
+import { endpoint, mcpMetadata } from "./shared";
 
 const title = "Free Facebook Marketplace MCP Server for AI Agents";
 const description =
   "Connect your AI assistant to Openmarket MCP to search nearby Facebook Marketplace listings by distance and price. Free with usage limits. No API key required.";
 const url = SITE.url + "/mcp";
 
-export const metadata: Metadata = {
-  title,
-  description,
-  alternates: { canonical: url },
-  openGraph: { type: "website", url, title, description },
-  twitter: { card: "summary_large_image", title, description },
-};
+export const metadata = mcpMetadata("/mcp", title, description);
 
 export default function McpPage() {
   return (
@@ -38,7 +31,7 @@ export default function McpPage() {
             Give your AI agent access to <span className="text-accent">Facebook Marketplace.</span>
           </h1>
           <p className="mt-6 max-w-md text-xl leading-8 text-gray-300">
-            Connect Claude, Codex, or another MCP client to search nearby listings, compare prices, and read seller descriptions.
+            Connect ChatGPT, Claude, Codex, or another MCP client to search nearby listings, compare prices, and read seller descriptions.
           </p>
           <a href="#connect" className="mt-8 inline-block rounded-xl bg-accent px-6 py-4 text-lg font-semibold text-on-accent hover:bg-accent-soft">
             Connect your agent ↓
@@ -77,8 +70,9 @@ export default function McpPage() {
           <Connect endpoint={endpoint} />
         </div>
       </section>
-      <nav aria-label="MCP guides" className="mx-auto grid max-w-6xl gap-4 px-5 pt-12 sm:grid-cols-3">
+      <nav aria-label="MCP guides" className="mx-auto grid max-w-6xl gap-4 px-5 pt-12 sm:grid-cols-2 lg:grid-cols-4">
         {[
+          ["chatgpt", "Connect ChatGPT", "ChatGPT on the web"],
           ["claude", "Connect Claude", "Claude apps and Claude Code"],
           ["codex", "Connect Codex", "Codex app and command line"],
           ["compare", "Compare MCP servers", "Pricing, sign-in, and tools"],
@@ -89,15 +83,28 @@ export default function McpPage() {
           </Link>
         ))}
       </nav>
+      <section className="mx-auto max-w-3xl px-5 pt-16">
+        <h2 className="font-display text-3xl font-bold">How close are the results?</h2>
+        <p className="mt-4 leading-7 text-gray-300">
+          By default, Openmarket checks each listing’s approximate coordinates against your radius.
+          In a one-mile search for desks in Portland, Oregon, that check ruled out 19 of 24 listings.
+          Fast mode can include city-only matches outside your radius.
+        </p>
+        <Link className="mt-4 inline-block text-accent hover:underline" href="/guides/introducing-openmarket-mcp">
+          See the Portland search results →
+        </Link>
+      </section>
       <section className="mx-auto max-w-3xl px-5 py-16">
         <h2 id="how-it-works" className="mb-6 scroll-mt-24 font-display text-3xl font-bold">How it works</h2>
         {[
           ["Can Claude search Facebook Marketplace?", "Yes. Add Openmarket as a custom connector in Claude or as an HTTP server in Claude Code. Ask Claude to find public listings within your budget and check the descriptions for details like dimensions."],
-          ["Can ChatGPT search Facebook Marketplace?", "Yes, if your ChatGPT workspace supports adding a custom MCP server with no authentication. Add Openmarket and enable it in the conversation. Ask for nearby listings with prices and original links."],
+          ["Can ChatGPT search Facebook Marketplace?", "Yes, if your account supports custom MCP servers. Install Openmarket in ChatGPT on the web and select it with @ in a chat. Ask for nearby listings with prices and original links."],
           ["Do I need a Facebook login or browser cookies?", "No. Openmarket searches public Facebook Marketplace listings while signed out. You never need to share your Facebook password, cookies, or browser session with Openmarket."],
           ["Can my agent message sellers or buy an item?", "No. Openmarket is read-only. Your agent can draft a question about an item, but you open the original listing to contact the seller or make an offer."],
           ["Which tools does Openmarket MCP provide?", "Openmarket exposes two read-only tools through the Model Context Protocol (MCP). search_listings finds public Facebook Marketplace listings by keyword, radius, and optional price range. get_listing takes a listing ID and retrieves details like the seller’s description. Open the listing link to message the seller or make an offer."],
-          ["Can I search Facebook Marketplace within a specific radius?", "Yes. Choose a radius around a city or a pair of coordinates. A city search starts at the city center. Ask in miles or kilometers. The tools return distances in kilometers based on approximate listing locations. Results can be incomplete. Confirm pickup details before traveling."],
+          ["Can I search Facebook Marketplace within a specific radius?", "Yes. Choose a radius in miles or kilometers around a city center, neighborhood, US street address, or coordinates. By default, Openmarket only returns listings with a published location inside your radius. Distances are straight-line estimates from approximate locations. Confirm pickup details before traveling."],
+          ["What changes in fast mode?", "With strict_distance set to false, Openmarket can return listings based on the city alone. These can be outside your radius and have no distance estimate. Keep strict distance on if the mileage matters."],
+          ["Does Openmarket search every listing?", "Each search checks up to 24 candidates on one page and returns up to 10 results. Ask your assistant for the filter summary to see how many it checked and why it excluded listings."],
           [
             "Why is it free?",
             "We want as many people and AI agents as possible to be able to search Facebook Marketplace. We’d like to bring that same access to other shopping sites, too. We’ve put a lot of work into keeping each search inexpensive so we can cover the cost ourselves. If it ever costs more than we can afford, we’ll revisit how we pay for it. For now, our goal is to keep access free for everyone.",
@@ -109,7 +116,6 @@ export default function McpPage() {
             <p>{answer}</p>
           </details>
         ))}
-        <Link className="mt-8 inline-block text-accent hover:underline" href="/guides/introducing-openmarket-mcp">Read the announcement →</Link>
       </section>
     </article>
   );

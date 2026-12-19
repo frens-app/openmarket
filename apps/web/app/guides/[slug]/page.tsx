@@ -150,7 +150,7 @@ export default async function GuidePage({
           </section>
         )}
       </article>
-      <CtaBlock />
+      <CtaBlock {...guide.cta} />
     </>
   );
 }
