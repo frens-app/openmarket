@@ -31,6 +31,10 @@ const FEATURES = [
 
 const FAQ: { q: string; a: string }[] = [
   {
+    q: "What is Openmarket MCP?",
+    a: "Openmarket MCP lets an AI assistant search public Facebook Marketplace listings by location, radius, and price and look up individual listings. Connect to https://mcp.openmarket.io/mcp using Streamable HTTP with authentication set to None.",
+  },
+  {
     q: "Where can I download Openmarket?",
     a: "Openmarket is now available on the App Store for iOS. Use any download button on this site to open the official App Store listing.",
   },
@@ -72,7 +76,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Is Openmarket on Android or the web?",
-    a: "Not yet — Openmarket is iOS-only for now.",
+    a: "The app is available for iOS. You can also search local listings in an AI assistant that supports remote MCP servers.",
   },
 ];
 
@@ -115,23 +119,21 @@ export default function HomePage() {
         />
         <div className="mx-auto flex max-w-5xl flex-col items-center px-5 pb-4 pt-16 text-center sm:pt-24">
           <Link
-            href="/launch"
+            href="/mcp"
             className="mb-6 rounded-full border border-accent/30 bg-accent/10 px-4 py-2 text-sm font-medium text-accent transition hover:bg-accent/20"
           >
-            Now live on the App Store · Read the launch post &rarr;
+            Introducing Openmarket MCP · Free with usage limits &rarr;
           </Link>
           <h1 className="max-w-3xl font-display text-[2.75rem] font-bold leading-[0.96] tracking-tight text-white sm:text-7xl">
             Actually local listings.
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-8 text-gray-400 sm:text-xl">
-            Thousands of nearby listings. Filters that work. And price
-            comparisons backed by what actually sells.
+            Browse nearby listings on iPhone or give your AI agent access to
+            Facebook Marketplace with Openmarket MCP.
           </p>
           <div className="mt-9 flex flex-wrap items-center justify-center gap-4">
             <DownloadButton />
-            <a href="#features" className="px-4 py-3 text-gray-300 hover:text-white">
-              Explore the features &darr;
-            </a>
+            <DownloadButton href="/mcp" variant="ghost">Use MCP &rarr;</DownloadButton>
           </div>
         </div>
 
@@ -283,15 +285,14 @@ export default function HomePage() {
       {PUBLISHED_GUIDES.length > 0 && (
         <section className="border-t border-white/10">
           <div className="mx-auto max-w-6xl px-5 py-20">
-            <SectionHeading eyebrow="Guides" title="How Marketplace actually behaves.">
-              Field notes from our own testing, with the screenshots behind every
-              claim.
+            <SectionHeading eyebrow="Guides" title="Guides and announcements">
+              What’s new in Openmarket and what we’ve learned shopping locally.
             </SectionHeading>
             <div
               className={
                 PUBLISHED_GUIDES.length === 1
                   ? "mx-auto mt-12 grid max-w-2xl gap-5"
-                  : "mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
+                  : "mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fit,minmax(300px,1fr))]"
               }
             >
               {PUBLISHED_GUIDES.slice(0, 3).map((g) => (

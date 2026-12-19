@@ -35,6 +35,42 @@ export type Guide = {
 // checklist run before publishing.
 export const GUIDES: Guide[] = [
   {
+    slug: "introducing-openmarket-mcp",
+    title: "Introducing Openmarket MCP: Search Facebook Marketplace with your AI assistant",
+    description:
+      "Ask for a desk that fits your room, your budget, and the trip home. Here’s how to search nearby listings and check the details in one conversation.",
+    date: "2026-12-18",
+    lastVerified: "2026-12-18",
+    author: "Brian Li",
+    readingMinutes: 1,
+    faq: [],
+    howTo: [],
+    html: `
+<p>You’ve got 42 inches of wall space, $100 to spend, and a friend with a car for the afternoon. Finding a used desk is easy. Figuring out which ones fit usually means opening a dozen listings and hunting for dimensions.</p>
+
+<p>Today we’re introducing <a href="/mcp">Openmarket MCP</a>. It gives Claude, Codex, and other compatible AI agents read-only access to public Facebook Marketplace listings. Ask your agent to search nearby, then send it back to check the details that matter to you.</p>
+
+<h2>Start with the trip you’re willing to make</h2>
+
+<p>“Find desks for $100 or less within five miles of Portland, Oregon. Show me the asking prices and links.”</p>
+
+<p>Openmarket searches public listings and checks each result against your radius. A city name starts the search at the city center. If you’re picking up the car across town, give your assistant coordinates for a closer starting point. Listing locations are approximate, so check the actual pickup spot before heading out.</p>
+
+<h2>Then ask what fits</h2>
+
+<p>“Read the descriptions. Which desks are 42 inches wide or less? Put the ones with no measurements in a separate list.”</p>
+
+<p>That last sentence is useful. A seller who writes “compact desk” might have the perfect one. Now you know which sellers to ask for a measurement. Follow the original listing links to message them yourself. You’re the only one who can send a message or make an offer.</p>
+
+<h2>Connect once, then ask in your own words</h2>
+
+<p>The Model Context Protocol (MCP) gives compatible assistants a way to use tools like Openmarket. Search and listing details are free with shared usage limits. You don’t need a Facebook login, an Openmarket account, or an API key.</p>
+
+<p><a href="/mcp">Connect Openmarket to your assistant →</a></p>
+<p>Prefer to browse the photos yourself? <a href="/">Openmarket for iPhone</a> shows travel times and nearby price comparisons as you scroll.</p>
+`,
+  },
+  {
     slug: "facebook-marketplace-items-outside-distance-filter",
     title:
       "Why Facebook Marketplace Shows You Items Outside Your Distance Filter",
