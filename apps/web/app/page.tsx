@@ -120,20 +120,20 @@ export default function HomePage() {
         <div className="mx-auto flex max-w-5xl flex-col items-center px-5 pb-4 pt-16 text-center sm:pt-24">
           <Link
             href="/mcp"
-            className="mb-6 rounded-full border border-accent/30 bg-accent/10 px-4 py-2 text-sm font-medium text-accent transition hover:bg-accent/20"
+            className="mb-6 rounded-full border border-accent/30 bg-accent/10 px-4 py-2 text-sm max-[370px]:text-xs max-[370px]:px-2 font-medium text-accent transition hover:bg-accent/20"
           >
-            Introducing Openmarket MCP · Free with usage limits &rarr;
+            Free Facebook Marketplace MCP server &rarr;
           </Link>
           <h1 className="max-w-3xl font-display text-[2.75rem] font-bold leading-[0.96] tracking-tight text-white sm:text-7xl">
             Actually local listings.
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-8 text-gray-400 sm:text-xl">
-            Browse nearby listings on iPhone or give your AI agent access to
-            Facebook Marketplace with Openmarket MCP.
+            Browse nearby listings on iPhone or search Facebook Marketplace
+            with ChatGPT, Claude, or Gemini using Openmarket MCP.
           </p>
           <div className="mt-9 flex flex-wrap items-center justify-center gap-4">
             <DownloadButton />
-            <DownloadButton href="/mcp" variant="ghost">Use MCP &rarr;</DownloadButton>
+            <DownloadButton href="/mcp" variant="ghost">Connect your assistant &rarr;</DownloadButton>
           </div>
         </div>
 
