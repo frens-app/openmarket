@@ -157,6 +157,13 @@ func TestAnonymousMCPHTTP(t *testing.T) {
 		t.Fatalf("fast response: %s", rawFast)
 	}
 	eventFast := <-events
+	if got.props["origin_resolver"] != "coordinates" || eventFast.props["origin_resolver"] != "census" {
+		t.Fatal("missing origin resolver metrics")
+	}
+	failure := searchFailureMetrics(&marketplace.SourceError{Code: "upstream_throttled"}, marketplace.SearchInput{Query: "desk", Location: "San Francisco, CA", Radius: 5})
+	if failure["origin_resolver"] != "usgs" {
+		t.Fatal("missing resolver on throttle")
+	}
 	propsFast, _ := json.Marshal(eventFast.props)
 	if eventFast.props["strict_distance"] != false || eventFast.props["city_only"] != 1 || eventFast.props["city_excluded"] != 1 || eventFast.props["radius_checked"] != 1 || strings.Contains(string(propsFast), "Goodlett") {
 		t.Fatal("invalid city-only metrics")

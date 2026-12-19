@@ -84,6 +84,7 @@ func New(providers map[string]marketplace.Provider, logger *slog.Logger, capture
 		out := searchOutput(name, args.SearchInput, result)
 		props := out.metrics()
 		props["origin_type"] = result.Origin.Source
+		props["origin_resolver"] = args.SearchInput.OriginResolver()
 		props["price_filter_applied"] = args.MinPrice != nil || args.MaxPrice != nil
 		record(ctx, req, "mcp_search_completed", name, "ok", started, props)
 		return nil, out, nil

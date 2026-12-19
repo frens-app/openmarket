@@ -83,7 +83,7 @@ func (f *Facebook) wait(ctx context.Context) error {
 	if start.Before(now) {
 		start = now
 	}
-	if start.Sub(now) > 5*time.Second {
+	if start.Sub(now) > max(5*time.Second, f.config.RequestInterval) {
 		f.mu.Unlock()
 		return &SourceError{"capacity_exceeded", 5}
 	}
@@ -398,6 +398,14 @@ func (f *Facebook) Resolve(ctx context.Context, location string) (Origin, error)
 			}
 		}
 		if len(matches) == 1 {
+			// The normal pacer spaces request starts. A slow place lookup
+			// could otherwise be followed immediately by its listing search.
+			// Reserve a full interval after the response, only on a cache miss.
+			f.mu.Lock()
+			if earliest := time.Now().Add(f.config.RequestInterval); earliest.After(f.nextRequest) {
+				f.nextRequest = earliest
+			}
+			f.mu.Unlock()
 			return matches[0], nil
 		}
 		if len(matches) > 1 {
@@ -456,7 +464,10 @@ func matchesCity(query []string, address string) bool {
 }
 
 var usStates = func() map[string]string {
-	m := map[string]string{}
+	m := map[string]string{
+		"AS": "American Samoa", "GU": "Guam", "MP": "Northern Mariana Islands",
+		"PR": "Puerto Rico", "VI": "United States Virgin Islands",
+	}
 	for _, entry := range strings.Split("AL=Alabama|AK=Alaska|AZ=Arizona|AR=Arkansas|CA=California|CO=Colorado|CT=Connecticut|DE=Delaware|DC=District of Columbia|FL=Florida|GA=Georgia|HI=Hawaii|ID=Idaho|IL=Illinois|IN=Indiana|IA=Iowa|KS=Kansas|KY=Kentucky|LA=Louisiana|ME=Maine|MD=Maryland|MA=Massachusetts|MI=Michigan|MN=Minnesota|MS=Mississippi|MO=Missouri|MT=Montana|NE=Nebraska|NV=Nevada|NH=New Hampshire|NJ=New Jersey|NM=New Mexico|NY=New York|NC=North Carolina|ND=North Dakota|OH=Ohio|OK=Oklahoma|OR=Oregon|PA=Pennsylvania|RI=Rhode Island|SC=South Carolina|SD=South Dakota|TN=Tennessee|TX=Texas|UT=Utah|VT=Vermont|VA=Virginia|WA=Washington|WV=West Virginia|WI=Wisconsin|WY=Wyoming", "|") {
 		p := strings.SplitN(entry, "=", 2)
 		m[p[0]] = p[1]

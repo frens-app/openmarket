@@ -78,6 +78,83 @@ func TestFastDistanceAndStrictCacheIsolation(t *testing.T) {
 	}
 }
 
+func TestLocalCityIndex(t *testing.T) {
+	for key := range centerIndex() {
+		city, ok := localCity(key)
+		if !ok || !city.Valid() || !nearPlace(placeIndex()[key], city.Point, 0.001) {
+			t.Fatalf("invalid or unresolved USGS place %q", key)
+		}
+	}
+}
+
+func TestLocalCitySearch(t *testing.T) {
+	var requests atomic.Int32
+	p := fixtureProvider(t, func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		if r.FormValue("fb_api_req_friendly_name") != "CometMarketplaceSearchContentPaginationQuery" {
+			t.Error("expected only the listing page")
+		}
+		var vars object
+		if err := json.Unmarshal([]byte(r.FormValue("variables")), &vars); err != nil {
+			t.Error(err)
+		}
+		params, _ := get(vars, "params", "browse_request_params").(object)
+		if params["filter_location_latitude"] != 37.775 || params["filter_location_longitude"] != -122.419444 {
+			t.Error("missing resolved coordinates")
+		}
+		card := fixtureListing("42", nil)
+		card["location"] = Point{37.776, -122.419}
+		page := object{"edges": []object{{"node": object{"listing": card}}}, "page_info": object{"has_next_page": false}}
+		json.NewEncoder(w).Encode(object{"data": object{"marketplace_search": object{"feed_units": page}}})
+	})
+	in := SearchInput{Query: "desk", Location: "San Francisco, CA", Radius: 25, RadiusUnit: "miles", StrictDistance: new(false)}
+	for i, city := range []string{"San Francisco, CA", "san francisco, California, United States", "San Francisco, ca, USA"} {
+		in.Location = city
+		res, err := p.Search(t.Context(), in)
+		if err != nil || in.OriginResolver() != "usgs" || res.Origin.Name != "San Francisco, California" || res.Origin.Source != "city_center" ||
+			len(res.Listings) != 1 || res.Reused != (i > 0) || requests.Load() != 1 {
+			t.Fatalf("expected one page across equivalent cities: %v %+v", err, res)
+		}
+	}
+	in.StrictDistance = new(true)
+	res, err := p.Search(t.Context(), in)
+	if err != nil || len(res.Listings) != 1 || res.Listings[0].DistanceKM == nil || *res.Listings[0].DistanceKM > 0.15 || requests.Load() != 2 {
+		t.Fatalf("expected strict distance from local origin: %v %+v", err, res)
+	}
+	for _, name := range []string{"San Francisco", "San Francisco, CA, Canada", "Paris, France", "Inner Sunset, San Francisco, CA", "San Francisco, TX"} {
+		in.Location = name
+		if in.OriginResolver() != "facebook" {
+			t.Errorf("should keep remote resolution for %q", name)
+		}
+	}
+}
+
+func TestRemoteOriginLeavesGapAfterSlowResponse(t *testing.T) {
+	const gap = 35 * time.Millisecond
+	var finished atomic.Int64
+	p := fixtureProvider(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.FormValue("fb_api_req_friendly_name") {
+		case "MarketplaceCometLocationSearchQuery":
+			time.Sleep(2 * gap)
+			finished.Store(time.Now().UnixNano())
+			city := object{"subtitle": "City", "single_line_address": "Paris, France", "location": Point{48.855, 2.349}}
+			json.NewEncoder(w).Encode(object{"data": object{"city_street_search": object{"street_results": object{"edges": []object{{"node": city}}}}}})
+		case "CometMarketplaceSearchContentPaginationQuery":
+			if finished.Load() == 0 || time.Since(time.Unix(0, finished.Load())) < gap {
+				io.WriteString(w, `{"errors":[{"code":1675004}]}`)
+				return
+			}
+			io.WriteString(w, `{"data":{"marketplace_search":{"feed_units":{"edges":[],"page_info":{"has_next_page":false}}}}}`)
+		default:
+			t.Error("unexpected operation")
+		}
+	})
+	p.source.config.RequestInterval = gap
+	if _, err := p.Search(t.Context(), SearchInput{Query: "desk", Location: "Paris, France", Radius: 2}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestResolveNeighborhood(t *testing.T) {
 	var calls atomic.Int32
 	p := fixtureProvider(t, func(w http.ResponseWriter, r *http.Request) {

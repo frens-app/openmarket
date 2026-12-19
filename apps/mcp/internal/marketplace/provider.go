@@ -68,13 +68,18 @@ func (p *FacebookProvider) Search(ctx context.Context, input SearchInput) (Searc
 	if err := input.Normalize(); err != nil {
 		return SearchResult{}, err
 	}
+	// Equivalent city spellings should coalesce before any upstream call.
+	local, ok := localCity(input.Location)
+	if ok {
+		input.Location = local.Name
+	}
 	encoded, _ := json.Marshal(input)
 	// Do not retain raw street addresses or queries in cache keys.
 	key := sha256.Sum256(encoded)
 	reused := true
 	result, err := p.searches.get(ctx, string(key[:]), func(ctx context.Context) (SearchResult, error) {
 		reused = false
-		return p.search(ctx, input)
+		return p.search(ctx, input, local)
 	})
 	if err == nil {
 		result.Reused = reused
@@ -82,21 +87,20 @@ func (p *FacebookProvider) Search(ctx context.Context, input SearchInput) (Searc
 	return result, err
 }
 
-func (p *FacebookProvider) search(ctx context.Context, input SearchInput) (SearchResult, error) {
-	var origin Origin
+func (p *FacebookProvider) search(ctx context.Context, input SearchInput, origin Origin) (SearchResult, error) {
 	var err error
 	switch {
 	case input.Address != "":
 		origin, err = geocodeUS(ctx, p.geocoder, input.Address)
-	case input.Location != "":
+	case input.Location != "" && origin.Source == "":
 		origin, err = p.source.Resolve(ctx, input.Location)
-	default:
+	case input.Latitude != nil:
 		origin = Origin{Point: Point{*input.Latitude, *input.Longitude}, Source: "coordinates"}
 	}
 	if err != nil {
 		return SearchResult{}, err
 	}
-	input.Address = ""
+	input.Address, input.Location = "", ""
 	page, err := p.source.SearchPage(ctx, input, origin)
 	if err != nil {
 		return SearchResult{}, err

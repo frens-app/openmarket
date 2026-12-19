@@ -18,22 +18,69 @@ var usPlaces []byte
 
 type box [4]int
 
-var placeIndex = sync.OnceValue(func() map[string][]box {
-	r, err := gzip.NewReader(bytes.NewReader(usPlaces))
+// USGS populated-place points that uniquely match a Census place and
+// lie inside its polygon. A rectangle center can be far offshore.
+//
+//go:embed us_centers.json.gz
+var usCenters []byte
+
+var placeIndex = sync.OnceValue(func() map[string][]box { return readPlaces[[]box](usPlaces) })
+var centerIndex = sync.OnceValue(func() map[string]Origin { return readPlaces[Origin](usCenters) })
+
+func readPlaces[T any](data []byte) map[string]T {
+	r, err := gzip.NewReader(bytes.NewReader(data))
 	if err != nil {
 		panic(err)
 	}
 	defer r.Close()
-	var places map[string][]box
+	var places map[string]T
 	if err := json.NewDecoder(r).Decode(&places); err != nil {
 		panic(err)
 	}
 	return places
-})
+}
+
+// Only resolve explicitly state-qualified US cities. Keep the existing
+// lookup for bare names, neighborhoods, ambiguous and international places.
+func localCity(location string) (Origin, bool) {
+	parts := strings.Split(location, ",")
+	if len(parts) < 2 || len(parts) > 3 || (len(parts) == 3 && !isUS(parts[2])) {
+		return Origin{}, false
+	}
+	state := stateCode(parts[1])
+	if state == "" {
+		return Origin{}, false
+	}
+	city, ok := centerIndex()[strings.ToLower(strings.TrimSpace(parts[0]))+","+state]
+	if !ok {
+		return Origin{}, false
+	}
+	city.Name += ", " + usStates[state]
+	city.Source = "city_center"
+	return city, true
+}
+
+// OriginResolver reports only a routing decision for success and failure
+// metrics. Never log the location string, address or resolved coordinates.
+func (in SearchInput) OriginResolver() string {
+	if in.Normalize() != nil {
+		return "invalid"
+	}
+	if in.Address != "" {
+		return "census"
+	}
+	if in.Location == "" {
+		return "coordinates"
+	}
+	if _, ok := localCity(in.Location); ok {
+		return "usgs"
+	}
+	return "facebook"
+}
 
 func stateCode(region string) string {
 	region = strings.TrimSpace(region)
-	if code := strings.ToUpper(region); usStates[code] != "" || code == "PR" {
+	if code := strings.ToUpper(region); usStates[code] != "" {
 		return code
 	}
 	for code, name := range usStates {

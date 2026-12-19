@@ -75,5 +75,6 @@ func (s SearchOutput) metrics() map[string]any {
 func searchFailureMetrics(err error, input marketplace.SearchInput) map[string]any {
 	props := marketplace.FailureMetrics(err)
 	props["strict_distance"] = input.Strict()
+	props["origin_resolver"] = input.OriginResolver()
 	return props
 }

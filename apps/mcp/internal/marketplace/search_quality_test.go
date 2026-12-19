@@ -142,7 +142,8 @@ func TestCityPriorityAndRadius(t *testing.T) {
 		}
 		_ = json.NewEncoder(w).Encode(object{"data": data})
 	})
-	in := SearchInput{Query: "desk", Location: "San Francisco, CA", Radius: 5, Limit: 1}
+	// Exercise the remote resolver with a synthetic (0, 0) center.
+	in := SearchInput{Query: "desk", Location: "San Francisco", Radius: 5, Limit: 1}
 	res, err := p.Search(t.Context(), in)
 	if err != nil || len(res.Listings) != 1 || res.Listings[0].ID != "5" || res.OutsideRadius != 1 || res.CandidatesScanned != 2 || !res.MoreCandidates {
 		t.Fatalf("city priority: %+v %v", res, err)

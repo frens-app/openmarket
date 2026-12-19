@@ -6,6 +6,50 @@ The new build accepts anonymous calls on every hostname. Verify the provider's
 proxy spending cap before deploying. See [rollout instructions](README.md#deployment-and-operations).
 The December 17 and earlier measurements used private builds with a bearer key.
 
+## December 19, 2026 — production fast search throttle
+
+At 05:17:23 UTC on `7a321d4`, the only recorded fast search failed after a
+successful location lookup. The page request returned HTTP 200 with GraphQL
+rate-limit code `1675004`. The app had no active cooldown and started its
+60-second backoff on this response. Railway measured 1.149 s at the edge.
+The app does not log search terms, so the match to the client report is
+based on the timing, mode and outcome.
+
+At 05:19:38 UTC, one controlled replay of the reported search succeeded on
+`309ba27` after the cooldown and a deployment. The intervening seller rating
+change did not alter search request pacing. Both revisions used the proxy.
+
+| Measurement | Failed request | Controlled replay |
+| --- | ---: | ---: |
+| Place lookup | 1,076 ms | 1,405 ms |
+| Listing search | 47 ms | 1,594 ms |
+| Search reused connection | Yes | Yes |
+| Listing detail requests | 0 | 0 |
+| Proxy socket bytes for both operations | 17,382 | 25,745 |
+| MCP server response | 1,132 ms | 3,270 ms |
+
+The replay returned four city-only matches from 20 cards in 3.42 s at the
+client. Thirteen were excluded by city bounds. Three matches included the
+requested species epithet in the title or description. No item distances
+were verified. The two runs cannot establish a cause for the rate limit,
+which proxy exit was used, or the effect of changing connection reuse.
+
+### Reducing requests before a listing search
+
+The failed listing operation began about 2 ms after the location response.
+The previous pacer measured the 500 ms interval between starts, so the
+1,076 ms lookup used the entire interval. This observation alone cannot
+establish why Facebook rejected the search. The smoke marker is read after
+the MCP response and only labels metrics.
+
+For supported US city and state pairs, use the embedded USGS point and send
+only the listing operation. San Francisco resolves to 37.775, -122.419444.
+All 26,917 indexed points passed the local lookup and city bounds tests.
+Equivalent US city spellings share a search cache key. When a Facebook
+place lookup is still necessary, reserve a full interval after its success.
+Keep shared upstream cooldowns and avoid automatic retries. Compare
+`origin_resolver` on completed and failed searches to measure the change.
+
 ## December 18, 2026 — signed-out seller rating check
 
 A local search returned 15 San Francisco desk listings. We checked the first

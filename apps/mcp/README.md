@@ -72,8 +72,15 @@ filters include `min_price`, `max_price`, `limit` (default 5, maximum 10) and
 | Coordinates | `"latitude": 37.7793, "longitude": -122.419` |
 | US street address | `"address": "1 Dr Carlton B Goodlett Pl, San Francisco, CA 94102"` |
 
-The response includes `origin` with the point used and its source. Facebook
-supplies city and neighborhood centers. Include the parent city and region.
+The response includes `origin` with the point used and its source. Include the
+state for US cities, such as `San Francisco, CA`. The server resolves 26,917
+qualified places locally using [USGS populated-place coordinates](https://www.usgs.gov/faqs/what-geographic-names-information-system-gnis)
+checked against Census polygons. A fresh fast search then needs only one
+Facebook request, the listing page. The city reference point can differ from
+Facebook's center. For a tight radius, supply coordinates.
+
+Bare city names, neighborhoods and places without an unambiguous local match
+still use the Facebook place lookup. Include the parent city and region.
 Ambiguous or unresolved locations return an error. Use coordinates if the
 provider cannot resolve the place or the center looks wrong.
 
@@ -118,10 +125,15 @@ seller's city label may be wrong. Where no bounds are available, only a
 matching resolved city label qualifies. Coordinates alone provide no city
 name. For missing or unsupported labels use strict mode.
 
-The embedded index comes from the [2024 Census place boundaries](https://www.census.gov/geographies/mapping-files/2024/geo/carto-boundary-file.html).
-To rebuild it, download the [national place ZIP](https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_place_500k.zip)
-and run `python3 scripts/build_places.py cb_2024_us_place_500k.zip`. The service
-requires no boundary download or database at runtime.
+The embedded indexes use [2024 Census place boundaries](https://www.census.gov/geographies/mapping-files/2024/geo/carto-boundary-file.html)
+and the November 2026 USGS GNIS release. To rebuild, download the
+[Census ZIP](https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_place_500k.zip)
+and [GNIS ZIP](https://prd-tnm.s3.amazonaws.com/StagedProducts/GeographicNames/Topical/PopulatedPlaces_National_Text.zip).
+Run `python3 scripts/build_places.py cb_2024_us_place_500k.zip PopulatedPlaces_National_Text.zip`.
+Both archives are checksum-pinned. The GNIS link rolls forward, so review
+new releases before updating the pin. The generator requires a unique name
+and state in both sources and a point inside the place polygon. The service
+needs no geography download or database at runtime.
 
 To check one promising result, call `get_listing` with its `listing_id` and
 optional `marketplace`. Pass `latitude` and `longitude` from the search origin
@@ -250,6 +262,11 @@ generate no event.
 
 ### Diagnosing throttling
 
+For Facebook search calls, `origin_resolver` distinguishes `usgs` (local),
+`census` (address), `coordinates` (user input), `facebook` (place lookup,
+possibly cached) or `invalid`. Compare failures across fresh searches by
+resolver. The smoke header only labels analytics after the response.
+
 Failed tool events include `retry_after_seconds` when available. For failures in
 the Facebook request path, look at `upstream_operation`, `cooldown_hit`,
 `upstream_http_status`, `graphql_error_code` and `connection_reused`.
@@ -326,7 +343,7 @@ No database is necessary for the experiment. Bounded in-memory caches hold:
 | Listing core | 60 seconds | 512 |
 | Listing photos | 60 seconds | 256 |
 | Approximate listing coordinates | 1 hour | 2,048 |
-| City and neighborhood centers | 24 hours | 256 |
+| Facebook city and neighborhood centers | 24 hours | 256 |
 
 Concurrent identical cache lookups share work; failures are not cached.
 Observation timestamps expose freshness. Search pages and standalone listing
@@ -396,8 +413,9 @@ liveness without fetching Facebook. Browser requests with an `Origin` header
 must have the same origin as the MCP endpoint. Native clients may omit it.
 
 Two tool calls can run concurrently. Facebook requests start at least 500 ms
-apart; searches have a 45-second deadline and details 25 seconds. No automatic
-retry storm: HTTP 403/429 or recognized GraphQL throttling starts a shared
+apart by default. After a remote place lookup succeeds, the dependent search
+waits at least one full interval after the response. Searches have a 45-second
+deadline and details 25 seconds. HTTP 403/429 or recognized GraphQL throttling starts a shared
 cooldown. HTTP 403 is reported as access denied, distinct from HTTP 429 or a
 recognized rate-limit error. Capacity errors and upstream errors remain distinguishable. JSON logs
 record operation/tool names, durations and result counts, without queries,

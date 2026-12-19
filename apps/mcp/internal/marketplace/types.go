@@ -34,7 +34,7 @@ type SearchInput struct {
 	StrictDistance *bool    `json:"strict_distance,omitempty" jsonschema:"Default true: require a published listing point inside the radius. Set false for faster browsing with approximate city-level matches and no extra detail lookups."`
 	Address        string   `json:"address,omitempty" jsonschema:"US street address including city and state or ZIP. Sent to the US Census geocoder. Supply only one of address, location, or a coordinate pair."`
 	Query          string   `json:"query" jsonschema:"Product keywords to search for."`
-	Location       string   `json:"location,omitempty" jsonschema:"City or neighborhood with city and region, e.g. Inner Sunset, San Francisco, CA. For streets use address instead."`
+	Location       string   `json:"location,omitempty" jsonschema:"Include the state for US cities (San Francisco, CA) to allow offline lookup. For neighborhoods include city and region (Inner Sunset, San Francisco, CA). For streets use address instead."`
 	Latitude       *float64 `json:"latitude,omitempty" jsonschema:"Exact search-center latitude. Supply longitude too; omit location."`
 	Longitude      *float64 `json:"longitude,omitempty" jsonschema:"Exact search-center longitude. Supply latitude too; omit location."`
 	Radius         float64  `json:"radius" jsonschema:"Required search radius greater than zero, up to 500 km or its equivalent in miles."`
