@@ -2,9 +2,9 @@ export const SITE = {
   name: "Openmarket",
   domain: "openmarket.io",
   url: "https://openmarket.io",
-  title: "Openmarket — local listings for iOS",
+  title: "Openmarket — local listings for iOS and AI assistants",
   description:
-    "Download Openmarket for iOS. Browse nearby Marketplace listings with distance filters, travel times, and price comparisons based on similar local listings.",
+    "Browse nearby listings on iOS with travel times and price comparisons, or search Facebook Marketplace from your AI assistant with Openmarket MCP.",
   downloadUrl: "https://apps.apple.com/us/app/openmarket-local-listings/id6799314929",
   appStoreId: "6799314929",
   twitter: undefined as string | undefined,

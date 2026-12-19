@@ -188,10 +188,14 @@ export function Point({
 
 export function CtaBlock({
   title = "Openmarket is live on iOS",
+  href,
+  label,
   body = "Download Openmarket from the App Store and start exploring nearby listings.",
 }: {
   title?: string;
   body?: string;
+  href?: string;
+  label?: string;
 }) {
   return (
     <section className="mx-auto max-w-6xl px-5 pb-24">
@@ -203,7 +207,7 @@ export function CtaBlock({
           {body}
         </p>
         <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-          <DownloadButton />
+          <DownloadButton href={href}>{label}</DownloadButton>
         </div>
       </div>
     </section>

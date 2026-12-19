@@ -94,6 +94,9 @@ function Nav() {
           <Link href="/#features" className="transition hover:text-white">
             Features
           </Link>
+          <Link href="/mcp" className="transition hover:text-white">
+            MCP
+          </Link>
           <Link href="/guides" className="transition hover:text-white">
             Guides
           </Link>
@@ -103,7 +106,7 @@ function Nav() {
         </div>
         <a
           href={SITE.downloadUrl}
-          className="rounded-xl bg-accent px-4 py-2 text-[15px] font-semibold text-on-accent transition hover:bg-accent-soft"
+          className="rounded-xl bg-accent px-4 py-2 text-[15px] font-semibold text-on-accent transition hover:bg-accent-soft max-[370px]:px-2 max-[370px]:text-xs"
         >
           Download for iOS
         </a>
@@ -129,6 +132,7 @@ function Footer() {
           <div>
             <p className="mb-3 font-semibold text-white">Product</p>
             <ul className="space-y-2 text-gray-400">
+              <li><Link className="hover:text-white" href="/mcp">Openmarket MCP</Link></li>
               <li><Link className="hover:text-white" href="/launch">Now on the App Store</Link></li>
               <li><Link className="hover:text-white" href="/buyers">For buyers</Link></li>
               <li><Link className="hover:text-white" href="/sellers">For sellers</Link></li>
