@@ -279,6 +279,17 @@ calls can share a lookup. Group actual responses (`http_status > 0`) by
 `operation` and `connection_reused`, then compare the fraction with
 `outcome = upstream_throttled`. Track network failures separately.
 Connection reuse describes the HTTP transport. It cannot identify an exit IP.
+For listing searches with HTTP responses, `same_search_recently_ok` reports
+whether the identical outgoing form had a successful GraphQL response in
+the previous ten minutes in this process. If so, `prior_success_age_seconds`
+gives its age. This compares source requests before local filtering. It
+does not measure relevance or identify callers. The comparison uses a
+bounded in-memory index of 128 entries with a per-process random seed.
+Neither the key nor the request body goes to logs or analytics.
+When a positive HTTP Retry-After hint is present, `upstream_retry_after_seconds`
+reports it separately from the service cooldown. The service also uses
+the hint for HTTP 200 responses carrying a GraphQL throttle, subject to
+the existing minimum of 60 seconds and maximum of one hour.
 See the [proxy experiment](DEPLOYMENT.md#connection-reuse-and-search-throttling).
 
 ### Search response time
@@ -365,15 +376,28 @@ The server listens on all interfaces. Limit network access to the port if
 you only want local callers. The server does not load env files automatically.
 `.env.local` is ignored by git and excluded from the Docker image.
 
-For proxied retrieval, set `FACEBOOK_PROXY_URL` to an HTTP or HTTPS proxy URL
+For proxied retrieval, set `DATAIMPULSE_PREMIUM_RESIDENTIAL_PROXY_URL` for
+Premium or `FACEBOOK_PROXY_URL` for the default route. Use an HTTP or HTTPS proxy URL
 with the login, password, hostname and port. Prefer an HTTPS proxy endpoint
 when the provider supports it. HTTP sends proxy credentials in cleartext
 before the TLS connection to Facebook starts. Percent-encode credentials as URL
 components. Quote the whole value when using a shell. Only the Facebook client
 uses this setting. It keeps TLS verification on and returns a tool error if
-the configured proxy fails. An empty setting uses the default Go transport.
+the configured proxy fails. Leaving both variables empty uses the default Go transport.
 Use the same setting in Railway's MCP service variables. Keep real values out
 of source control and Docker build contexts.
+
+The MCP selects Premium at startup whenever its URL is nonempty. A malformed
+selected URL prevents startup. Check `facebook_proxy_route` in Railway logs
+for `dataimpulse_premium`, `default_proxy` or `direct`. To roll back, keep
+`FACEBOOK_PROXY_URL` configured, clear the Premium variable and redeploy.
+Failures and throttling never trigger switching routes or automatic retries.
+
+To compare plans in isolation, set only the desired variable per MCP process.
+Keep the same query, origin, filters, host and request spacing for both
+plans. Use separate process caches, disable PostHog and mark test calls
+with `X-OpenMarket-Smoke: 1`. Record aggregate timings, proxy byte deltas
+and upstream outcomes without credentials, addresses or listing content.
 
 ```sh
 go test -race ./...
@@ -401,8 +425,8 @@ Dockerfile. Infrastructure settings live in `.railway/railway.ts`; the named
 `openmarket-mcp` partial owns only this service. New Railway services no longer
 read the legacy `railway.toml` format. Run `npm ci --prefix .railway`, then
 `railway config plan --file .railway/railway.ts` before applying configuration.
-**Before deployment**, verify `FACEBOOK_PROXY_URL` and the provider's spending
-cap. The existing Railway hostname will accept anonymous calls as soon as
+**Before deployment**, verify the selected proxy and the spending cap on
+that specific plan. The existing Railway hostname will accept anonymous calls as soon as
 this build goes live, even before the custom domain resolves. The service
 ignores any legacy `MCP_API_KEY`. Retire that variable after the private
 release is no longer needed for rollback. The older build requires it.

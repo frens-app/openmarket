@@ -10,6 +10,7 @@ export default defineRailway(() => project("openmarket", {
     replicas: 1,
     env: {
       FACEBOOK_PROXY_URL: preserve(),
+      DATAIMPULSE_PREMIUM_RESIDENTIAL_PROXY_URL: preserve(),
       MCP_POSTHOG_PROJECT_TOKEN: preserve(),
       MCP_POSTHOG_REGION: preserve(),
     },

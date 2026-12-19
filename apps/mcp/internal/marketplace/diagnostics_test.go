@@ -84,3 +84,42 @@ func TestThrottleDiagnostics(t *testing.T) {
 		t.Fatalf("local cooldown counted as network request: %v %v", props, err)
 	}
 }
+
+func TestSameSearchDiagnosticsAndGraphRetryAfter(t *testing.T) {
+	var calls atomic.Int32
+	p := fixtureProvider(t, func(w http.ResponseWriter, r *http.Request) {
+		if calls.Add(1) <= 2 {
+			io.WriteString(w, `{"data":{"marketplace_search":{"feed_units":{"edges":[],"page_info":{"has_next_page":false}}}}}`)
+			return
+		}
+		w.Header().Set("Retry-After", "123")
+		io.WriteString(w, `{"errors":[{"code":1675004}]}`)
+	})
+	var logs bytes.Buffer
+	p.source.logger = slog.New(slog.NewJSONHandler(&logs, nil))
+	in := SearchInput{Query: "private-search", Radius: 5}
+	for i, radius := range []float64{5, 7, 5, 5} {
+		in.Radius = radius
+		_, err := p.source.SearchPage(t.Context(), in, Origin{Point: Point{37.775, -122.419444}})
+		if (i < 2 && err != nil) || (i >= 2 && (ErrorCode(err) != "upstream_throttled" || FailureMetrics(err)["retry_after_seconds"] != 123)) {
+			t.Fatalf("step %d: %v", i, err)
+		}
+		if strings.Contains(logs.String(), "private-search") || strings.Contains(logs.String(), "37.775") {
+			t.Fatal("sensitive search input leaked")
+		}
+		var record object
+		if err := json.Unmarshal(logs.Bytes(), &record); err != nil {
+			t.Fatal(err)
+		}
+		logs.Reset()
+		if i < 3 && record["same_search_recently_ok"] != (i == 2) {
+			t.Fatalf("wrong search comparison at step %d", i)
+		}
+		if i == 2 && (record["upstream_retry_after_seconds"] != 123.0 || record["prior_success_age_seconds"] == nil) {
+			t.Fatal("missing upstream retry or recent success timing")
+		}
+		if i == 3 && (record["same_search_recently_ok"] != nil || record["upstream_retry_after_seconds"] != nil || calls.Load() != 3) {
+			t.Fatal("local cooldown must not look like a network attempt")
+		}
+	}
+}

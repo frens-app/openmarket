@@ -6,6 +6,42 @@ The new build accepts anonymous calls on every hostname. Verify the provider's
 proxy spending cap before deploying. See [rollout instructions](README.md#deployment-and-operations).
 The December 17 and earlier measurements used private builds with a bearer key.
 
+## December 19, 2026 — DataImpulse comparison on local MCP servers
+
+Used two loopback-only processes from the same local build with analytics
+disabled. Each received its own proxy URL through `FACEBOOK_PROXY_URL`.
+The test-only Premium value matched the corresponding Railway setting.
+No production routing changes were made. The build included the local
+request comparison diagnostics. The test used the same 25-mile San
+Francisco plant search, fast mode and limit of ten throughout.
+
+The two plans alternated in a fixed order with at least 75 seconds between
+calls and more than 150 seconds between calls on each plan. All eight
+searches resolved the origin offline and sent one listing-page request
+over a fresh connection. None used cached results or hit a local cooldown.
+Times below cover the MCP tool call, excluding initialization and discovery.
+
+| UTC | Plan | Client time | Proxy socket bytes | Outcome |
+| --- | --- | ---: | ---: | --- |
+| 05:47:26 | Premium | 3.507 s | 21671 | 10 city-only matches |
+| 05:48:44 | Standard | 2.107 s | 21800 | 10 city-only matches |
+| 05:50:01 | Premium | 2.454 s | 21384 | 10 city-only matches |
+| 05:51:17 | Standard | 0.833 s | 12124 | GraphQL 1675004 |
+| 05:52:35 | Premium | 2.673 s | 21745 | 10 city-only matches |
+| 05:53:51 | Standard | 0.734 s | 12201 | GraphQL 1675004 |
+| 05:55:09 | Premium | 2.125 s | 21801 | 10 city-only matches |
+| 05:56:25 | Standard | 1.135 s | 12129 | GraphQL 1675004 |
+
+Premium succeeded on 4/4 calls (median 2.564 s), Standard on 1/4 (2.107 s).
+All three rejections were HTTP 200 with a Facebook GraphQL rate-limit code
+for a request body previously accepted on Standard. This test measured
+retrieval only. It did not evaluate relevance or verify individual distances.
+With 86,601 bytes on Premium at $5/GB and 58,254 bytes on Standard at
+$1/GB, the estimated total bandwidth cost was under $0.001. These figures
+use decimal GB and local byte counters, which may differ from invoiced usage.
+Four observations per plan on one host and query are insufficient to
+estimate long-run reliability or attribute the difference to IP reputation.
+
 ## December 19, 2026 — production fast search throttle
 
 At 05:17:23 UTC on `7a321d4`, the only recorded fast search failed after a
@@ -49,6 +85,57 @@ Equivalent US city spellings share a search cache key. When a Facebook
 place lookup is still necessary, reserve a full interval after its success.
 Keep shared upstream cooldowns and avoid automatic retries. Compare
 `origin_resolver` on completed and failed searches to measure the change.
+
+At 05:26:28 UTC on production revision `e373fb8`, a fresh fast-mode
+replay resolved San Francisco locally (`origin_resolver=usgs`) and made
+one Facebook request. The listing page succeeded in 2,440 ms, with 18,931
+proxy socket bytes. MCP response time was 2,582 ms and the client observed
+2,807 ms. Of 15 candidates, nine were city-only matches and three of those
+mentioned the species epithet. This verifies the single-request path. A
+single successful run cannot determine the change in throttle rate.
+
+### Controlled comparison of normal and smoke requests
+
+At 05:31:11 UTC on the same revision, the next unmarked fast search
+used USGS and made one Facebook call on a fresh connection. Facebook
+returned HTTP 200 with GraphQL rate-limit code 1675004 in 967 ms. The
+tool took 970 ms and the edge measured 976 ms. No local cooldown was
+active. The preceding Facebook request was 283 seconds earlier. This
+failure required neither a preceding location call nor connection reuse.
+The displayed retry delay is the service's minimum backoff. These logs
+cannot establish when Facebook will next accept the request.
+
+Before the controlled comparison, across five public deployments from
+December 18 at 22:17 UTC through December 19 at 05:31 UTC, all four
+unmarked searches and one of eight fresh smoke searches were throttled.
+An unmarked search does not identify a client. One other smoke call hit
+the result cache and was excluded. A local HTTP regression test compares
+the encoded outgoing request from both modes with the same arguments and
+cold caches, with both success and GraphQL throttle responses. The headers
+and request bodies were identical before transport.
+
+The following production checks on `e373fb8` each used a fresh MCP
+initialization, initialized notification, tool discovery, then a single
+25-mile fast-mode search with the same plant query, city and limit of ten.
+Each trial started at least 75 seconds after the preceding one completed.
+Exclude the **two unmarked diagnostic calls** below from organic usage
+counts. No client identifiers or raw listing data were collected.
+
+| UTC on Dec 19 | Smoke marker | Search time at client | Returned | Mentioned species epithet |
+| --- | --- | ---: | ---: | ---: |
+| 05:35:41 | No | 1.332 s | 10 | 0 |
+| 05:36:59 | Yes | 2.039 s | 9 | 3 |
+| 05:38:16 | No | 1.708 s | 9 | 3 |
+| 05:39:48 | Yes | 1.655 s | Throttled | N/A |
+
+All four reached the listing operation once on fresh connections with
+offline city resolution. All returned matches were city-only. The last
+trial reproduced the reported error with HTTP 200 and GraphQL code
+1675004 after 1,373 ms, about 92 seconds after the preceding success.
+There were no intervening upstream calls recorded on this deployment.
+The run stopped on rejection. Neither the smoke label, a reused connection,
+nor the presence of a ChatGPT session is necessary for the failure. The
+logs do not identify which upstream quota or proxy exit was involved.
 
 ## December 18, 2026 — signed-out seller rating check
 

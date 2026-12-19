@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"strconv"
@@ -25,6 +26,27 @@ func main() {
 	}
 }
 
+const premiumProxyEnv = "DATAIMPULSE_PREMIUM_RESIDENTIAL_PROXY_URL"
+
+// Select once at startup. Never switch routes in response to a rejection.
+func facebookProxy() (*url.URL, string, error) {
+	if raw := os.Getenv(premiumProxyEnv); raw != "" {
+		proxy, err := marketplace.ParseProxyURL(raw)
+		if err != nil {
+			return nil, "", fmt.Errorf("invalid %s (expected http[s]://login:password@host:port)", premiumProxyEnv)
+		}
+		return proxy, "dataimpulse_premium", nil
+	}
+	proxy, err := marketplace.ParseProxyURL(os.Getenv("FACEBOOK_PROXY_URL"))
+	if err != nil {
+		return nil, "", err
+	}
+	if proxy == nil {
+		return nil, "direct", nil
+	}
+	return proxy, "default_proxy", nil
+}
+
 func run(logger *slog.Logger) error {
 	port := os.Getenv("PORT")
 	if port == "" {
@@ -34,11 +56,13 @@ func run(logger *slog.Logger) error {
 	if err != nil || n < 1 || n > 65535 {
 		return fmt.Errorf("invalid PORT")
 	}
-	config := marketplace.DefaultFacebookConfig()
-	config.ProxyURL, err = marketplace.ParseProxyURL(os.Getenv("FACEBOOK_PROXY_URL"))
+	proxy, route, err := facebookProxy()
 	if err != nil {
 		return err
 	}
+	logger = logger.With("facebook_proxy_route", route)
+	config := marketplace.DefaultFacebookConfig()
+	config.ProxyURL = proxy
 	for name, target := range map[string]*string{"FACEBOOK_SEARCH_DOCUMENT_ID": &config.SearchDocumentID, "FACEBOOK_DETAIL_DOCUMENT_ID": &config.DetailDocumentID, "FACEBOOK_MEDIA_DOCUMENT_ID": &config.MediaDocumentID, "FACEBOOK_LOCATION_DOCUMENT_ID": &config.LocationDocumentID} {
 		if value := os.Getenv(name); value != "" {
 			if _, err := strconv.ParseUint(value, 10, 64); err != nil {

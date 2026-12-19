@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/maphash"
 	"io"
 	"log/slog"
 	"math"
@@ -49,6 +50,8 @@ type Facebook struct {
 	core                      *cache[Listing]
 	media                     *cache[[]string]
 	places                    *cache[Origin]
+	searchSeed                maphash.Seed
+	recentSearchOK            *cache[time.Time]
 	proxyBytes                atomic.Int64
 }
 
@@ -56,6 +59,7 @@ func NewFacebook(config FacebookConfig, logger *slog.Logger) *Facebook {
 	f := &Facebook{
 		client:   &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 		endpoint: "https://www.facebook.com/api/graphql/", config: config, logger: logger,
+		searchSeed: maphash.MakeSeed(), recentSearchOK: newCache[time.Time](10*time.Minute, 128),
 		core: newCache[Listing](60*time.Second, 512), media: newCache[[]string](60*time.Second, 256), places: newCache[Origin](24*time.Hour, 256),
 	}
 	if config.ProxyURL != nil {
@@ -123,6 +127,8 @@ func (f *Facebook) graph(ctx context.Context, operation, document string, variab
 	started := time.Now()
 	statusCode, graphCode := 0, 0
 	var cooldown bool
+	var searchKey string
+	var upstreamRetry int
 	var reused atomic.Pointer[bool]
 	defer func() {
 		code := "ok"
@@ -138,6 +144,22 @@ func (f *Facebook) graph(ctx context.Context, operation, document string, variab
 		}
 		if graphCode > 0 {
 			attrs = append(attrs, slog.Int("graphql_error_code", graphCode))
+		}
+		if upstreamRetry > 0 {
+			attrs = append(attrs, slog.Int("upstream_retry_after_seconds", upstreamRetry))
+		}
+		if searchKey != "" && statusCode > 0 {
+			// Only report whether this same form received a successful
+			// GraphQL response recently. Never persist or emit the key.
+			previous, found := f.recentSearchOK.lookup(searchKey)
+			attrs = append(attrs, slog.Bool("same_search_recently_ok", found))
+			if found {
+				attrs = append(attrs, slog.Int("prior_success_age_seconds", int(time.Since(previous).Seconds())))
+			}
+			if err == nil {
+				now := time.Now()
+				f.recentSearchOK.observe(searchKey, now, now)
+			}
 		}
 		if conn != nil {
 			attrs = append(attrs, slog.Bool("connection_reused", *conn))
@@ -158,7 +180,11 @@ func (f *Facebook) graph(ctx context.Context, operation, document string, variab
 		return nil, err
 	}
 	form := url.Values{"__user": {"0"}, "av": {"0"}, "__a": {"1"}, "__comet_req": {"15"}, "fb_api_caller_class": {"RelayModern"}, "fb_api_req_friendly_name": {operation}, "server_timestamps": {"true"}, "doc_id": {document}, "variables": {string(b)}}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, f.endpoint, strings.NewReader(form.Encode()))
+	encoded := form.Encode()
+	if operation == "CometMarketplaceSearchContentPaginationQuery" {
+		searchKey = strconv.FormatUint(maphash.String(f.searchSeed, encoded), 16)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, f.endpoint, strings.NewReader(encoded))
 	if err != nil {
 		return nil, err
 	}
@@ -180,16 +206,19 @@ func (f *Facebook) graph(ctx context.Context, operation, document string, variab
 	}
 	defer resp.Body.Close()
 	statusCode = resp.StatusCode
-	if resp.StatusCode == 403 || resp.StatusCode == 429 {
-		seconds, _ := strconv.Atoi(resp.Header.Get("Retry-After"))
-		if date, parseErr := http.ParseTime(resp.Header.Get("Retry-After")); parseErr == nil {
-			seconds = int(time.Until(date).Seconds()) + 1
+	if hint := resp.Header.Get("Retry-After"); hint != "" {
+		if date, parseErr := http.ParseTime(hint); parseErr == nil {
+			upstreamRetry = int(math.Ceil(time.Until(date).Seconds()))
+		} else if seconds, parseErr := strconv.Atoi(hint); parseErr == nil {
+			upstreamRetry = seconds
 		}
+	}
+	if resp.StatusCode == 403 || resp.StatusCode == 429 {
 		code := "upstream_throttled"
 		if resp.StatusCode == 403 {
 			code = "upstream_access_denied"
 		}
-		return nil, f.block(code, seconds)
+		return nil, f.block(code, upstreamRetry)
 	}
 	if resp.StatusCode != 200 {
 		return nil, &SourceError{"upstream_unavailable", 10}
@@ -200,7 +229,7 @@ func (f *Facebook) graph(ctx context.Context, operation, document string, variab
 	}
 	root, err = decodeGraphWithCode(data, &graphCode)
 	if ErrorCode(err) == "upstream_throttled" {
-		return nil, f.block("upstream_throttled", 60)
+		return nil, f.block("upstream_throttled", upstreamRetry)
 	}
 	return root, err
 }
