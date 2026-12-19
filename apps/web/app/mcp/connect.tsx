@@ -2,26 +2,42 @@
 
 import { useState } from "react";
 
+type Connection = {
+  name: string;
+  value: string;
+  help: string;
+  app?: { settings: string; label: string; guide: string };
+};
+
 export function Connect({ endpoint }: { endpoint: string }) {
-  const choices = [
+  const choices: Connection[] = [
     { name: "For your agent", value: endpoint, help: "Paste this link into your agent’s MCP settings." },
     {
-      name: "ChatGPT", value: endpoint, settings: "https://chatgpt.com/plugins",
-      open: "Open ChatGPT Plugins",
+      name: "ChatGPT", value: endpoint,
       help: "Select +, then Add custom MCP server. Paste the link, name it Openmarket, and install it.",
-      guide: "/mcp/chatgpt",
+      app: {
+        settings: "https://chatgpt.com/plugins",
+        label: "Open ChatGPT Plugins",
+        guide: "/mcp/chatgpt",
+      },
     },
     {
-      name: "Claude", value: endpoint, settings: "https://claude.ai/customize/connectors",
-      open: "Open Claude Connectors",
+      name: "Claude", value: endpoint,
       help: "Select Add, then Add custom connector. Paste the link and follow the prompts.",
-      guide: "/mcp/claude",
+      app: {
+        settings: "https://claude.ai/customize/connectors",
+        label: "Open Claude Connectors",
+        guide: "/mcp/claude",
+      },
     },
     {
-      name: "Gemini", value: endpoint, settings: "https://gemini.google.com/apps",
-      open: "Open Gemini Connected Apps",
+      name: "Gemini", value: endpoint,
       help: "On the web, paste the link under Custom apps and select Next. Requires an eligible US personal account.",
-      guide: "https://support.google.com/gemini/answer/17209137",
+      app: {
+        settings: "https://gemini.google.com/apps",
+        label: "Open Gemini Connected Apps",
+        guide: "https://support.google.com/gemini/answer/17209137",
+      },
     },
     { name: "Claude Code", value: "claude mcp add --transport http openmarket " + endpoint, help: "Run this command in your project directory. Open Claude Code and use /mcp to check the connection." },
     { name: "Codex", value: "codex mcp add openmarket --url " + endpoint, help: "Run this command in your terminal, then open a new Codex session and use /mcp to check the connection." },
@@ -43,12 +59,13 @@ export function Connect({ endpoint }: { endpoint: string }) {
       <p className="text-sm leading-6 text-gray-300" aria-live="polite">
         {current.help}
       </p>
-      {current.settings && (
+      {current.app && (
         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold">
-          <a className="text-accent hover:underline" href={current.settings} target="_blank" rel="noopener noreferrer">
-            {current.open} ↗
+          <a className="text-accent hover:underline" href={current.app.settings} target="_blank" rel="noopener noreferrer">
+            {current.app.label} ↗
           </a>
-          <a className="text-gray-300 underline underline-offset-4 hover:text-white" href={current.guide}>
+          <a aria-label={`${current.name} setup guide`}
+            className="text-gray-300 underline underline-offset-4 hover:text-white" href={current.app.guide}>
             Setup guide
           </a>
         </div>
