@@ -10,7 +10,7 @@ const servers = [
   {
     name: "Openmarket",
     setup: "/mcp#connect",
-    pricing: "/mcp#how-it-works",
+    pricing: "/mcp#faq",
     cost: "Free with shared capacity limits",
     account: "None",
     facebook: "No",
