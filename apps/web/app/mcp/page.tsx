@@ -24,23 +24,23 @@ export default function McpPage() {
         provider: { "@type": "Organization", name: SITE.name, url: SITE.url },
         availableChannel: { "@type": "ServiceChannel", serviceUrl: endpoint },
       }} />
-      <div className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-12 lg:grid-cols-[1.15fr_1fr] lg:gap-16 lg:py-20">
-        <div>
+      <div className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-8 sm:py-12 lg:grid-cols-[1.15fr_1fr] lg:gap-16 lg:py-16">
+        <div className="min-w-0">
           <p className="font-mono text-sm uppercase tracking-widest text-accent">Openmarket MCP</p>
-          <h1 className="mt-5 font-display text-5xl font-bold leading-[1.03] tracking-tight sm:text-6xl lg:text-[4.25rem]">
-            Give your AI agent access to <span className="text-accent">Facebook Marketplace.</span>
+          <h1 className="mt-4 font-display text-[2.25rem] font-bold min-[370px]:text-[2.5rem] leading-[1.03] tracking-tight sm:text-6xl lg:text-[4rem]">
+            Search <span className="text-accent">Facebook Marketplace</span> with&nbsp;AI.
           </h1>
-          <p className="mt-6 max-w-md text-xl leading-8 text-gray-300">
-            Connect ChatGPT, Claude, Codex, or another MCP client to search nearby listings, compare prices, and read seller descriptions.
+          <p className="mt-4 max-w-lg text-lg leading-7 text-gray-300">
+            Find nearby listings and compare prices in ChatGPT, Claude, Codex, or another MCP client.
           </p>
-          <a href="#connect" className="mt-8 inline-block rounded-xl bg-accent px-6 py-4 text-lg font-semibold text-on-accent hover:bg-accent-soft">
-            Connect your agent ↓
-          </a>
-          <p className="mt-4 text-sm text-gray-400">Free with usage limits · Read-only · No API key</p>
+          <section id="connect" aria-label="Connect Openmarket" className="mt-4 scroll-mt-20 sm:mt-6">
+            <Connect endpoint={endpoint} />
+          </section>
+          <p className="mt-3 text-sm text-gray-400">Free with usage limits · Read-only · No API key</p>
         </div>
         <Example />
       </div>
-      <section className="mx-auto max-w-6xl px-5 pb-14">
+      <section className="mx-auto max-w-6xl px-5">
         <h2 className="font-display text-2xl font-bold">One connection, no extra accounts</h2>
         <ul className="mt-5 grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
           {[
@@ -60,15 +60,6 @@ export default function McpPage() {
           Use Claude, Claude Code, Codex, Cursor, or ChatGPT where your plan and
           workspace allow custom remote MCP servers without authentication.
         </p>
-      </section>
-      <section id="connect" className="scroll-mt-16 border-y border-white/10 bg-card">
-        <div className="mx-auto grid max-w-6xl gap-7 px-5 py-12 lg:grid-cols-[1fr_2fr] lg:py-16">
-          <div>
-            <h2 className="font-display text-3xl font-bold">Connect Openmarket</h2>
-            <p className="mt-3 max-w-xs leading-7 text-gray-400">Use the server URL in a compatible assistant or choose a terminal command.</p>
-          </div>
-          <Connect endpoint={endpoint} />
-        </div>
       </section>
       <nav aria-label="MCP guides" className="mx-auto grid max-w-6xl gap-4 px-5 pt-12 sm:grid-cols-2 lg:grid-cols-4">
         {[

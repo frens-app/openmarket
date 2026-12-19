@@ -106,7 +106,7 @@ function Nav() {
         </div>
         <a
           href={SITE.downloadUrl}
-          className="rounded-xl bg-accent px-4 py-2 text-[15px] font-semibold text-on-accent transition hover:bg-accent-soft"
+          className="rounded-xl bg-accent px-4 py-2 text-[15px] font-semibold text-on-accent transition hover:bg-accent-soft max-[370px]:px-2 max-[370px]:text-xs"
         >
           Download for iOS
         </a>
