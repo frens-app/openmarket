@@ -26,12 +26,12 @@ export default function McpPage() {
       }} />
       <div className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-8 sm:py-12 lg:grid-cols-[1.15fr_1fr] lg:gap-16 lg:py-16">
         <div className="min-w-0">
-          <p className="font-mono text-sm uppercase tracking-widest text-accent">Openmarket MCP</p>
+          <p className="font-mono text-xs uppercase tracking-widest text-accent sm:text-sm">Free Facebook Marketplace MCP</p>
           <h1 className="mt-4 font-display text-[2.25rem] font-bold min-[370px]:text-[2.5rem] leading-[1.03] tracking-tight sm:text-6xl lg:text-[4rem]">
-            Search <span className="text-accent">Facebook Marketplace</span> with&nbsp;AI.
+            Search <span className="text-accent">local listings</span> with&nbsp;AI.
           </h1>
           <p className="mt-4 max-w-lg text-lg leading-7 text-gray-300">
-            Find nearby listings and compare prices in ChatGPT, Claude, Codex, or another MCP client.
+            Ask ChatGPT, Claude, or Codex to find nearby deals, compare prices, and check listing details.
           </p>
           <section id="connect" aria-label="Connect Openmarket" className="mt-4 scroll-mt-20 sm:mt-6">
             <Connect endpoint={endpoint} />
@@ -57,8 +57,8 @@ export default function McpPage() {
           ))}
         </ul>
         <p className="mt-6 leading-7 text-gray-400">
-          Use Claude, Claude Code, Codex, Cursor, or ChatGPT where your plan and
-          workspace allow custom remote MCP servers without authentication.
+          You can use Claude, Claude Code, Codex, Cursor, or ChatGPT if your plan and
+          workspace support custom MCP connections.
         </p>
       </section>
       <nav aria-label="MCP guides" className="mx-auto grid max-w-6xl gap-4 px-5 pt-12 sm:grid-cols-2 lg:grid-cols-4">
@@ -89,7 +89,7 @@ export default function McpPage() {
         <h2 id="how-it-works" className="mb-6 scroll-mt-24 font-display text-3xl font-bold">How it works</h2>
         {[
           ["Can Claude search Facebook Marketplace?", "Yes. Add Openmarket as a custom connector in Claude or as an HTTP server in Claude Code. Ask Claude to find public listings within your budget and check the descriptions for details like dimensions."],
-          ["Can ChatGPT search Facebook Marketplace?", "Yes, if your account supports custom MCP servers. Install Openmarket in ChatGPT on the web and select it with @ in a chat. Ask for nearby listings with prices and original links."],
+          ["Can ChatGPT search Facebook Marketplace?", "Yes, if your account supports custom MCP connections. Install Openmarket in ChatGPT on the web and select it with @ in a chat. Ask for nearby listings with prices and original links."],
           ["Do I need a Facebook login or browser cookies?", "No. Openmarket searches public Facebook Marketplace listings while signed out. You never need to share your Facebook password, cookies, or browser session with Openmarket."],
           ["Can my agent message sellers or buy an item?", "No. Openmarket is read-only. Your agent can draft a question about an item, but you open the original listing to contact the seller or make an offer."],
           ["Which tools does Openmarket MCP provide?", "Openmarket exposes two read-only tools through the Model Context Protocol (MCP). search_listings finds public Facebook Marketplace listings by keyword, radius, and optional price range. get_listing takes a listing ID and retrieves details like the seller’s description. Open the listing link to message the seller or make an offer."],

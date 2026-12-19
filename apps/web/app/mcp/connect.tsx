@@ -4,7 +4,7 @@ import { useState } from "react";
 
 export function Connect({ endpoint }: { endpoint: string }) {
   const choices = [
-    { name: "Server URL", value: endpoint, help: "Paste this URL into your assistant’s MCP settings. Choose Streamable HTTP and no authentication." },
+    { name: "For your agent", value: endpoint, help: "Paste this link into your agent’s MCP settings." },
     { name: "Claude Code", value: "claude mcp add --transport http openmarket " + endpoint, help: "Run this command in your project directory. Open Claude Code and use /mcp to check the connection." },
     { name: "Codex", value: "codex mcp add openmarket --url " + endpoint, help: "Run this command in your terminal, then open a new Codex session and use /mcp to check the connection." },
   ];
@@ -15,7 +15,7 @@ export function Connect({ endpoint }: { endpoint: string }) {
       <div className="flex flex-wrap gap-2">
         {choices.map(({ name }, i) => (
           <button key={name} aria-pressed={selected === i} onClick={() => select(i)}
-            className="cursor-pointer rounded-full border border-white/15 px-2 py-2 text-sm sm:px-4 font-semibold text-gray-300 hover:border-accent aria-pressed:border-accent/40 aria-pressed:bg-accent/10 aria-pressed:text-accent">
+            className="cursor-pointer rounded-full border border-white/15 px-2 py-2 text-sm max-[360px]:text-xs sm:px-4 font-semibold text-gray-300 hover:border-accent aria-pressed:border-accent/40 aria-pressed:bg-accent/10 aria-pressed:text-accent">
             {name}
           </button>
         ))}
@@ -36,7 +36,7 @@ export function Snippet({ value }: { value: string }) {
 }
 
 function Copy({ value }: { value: string }) {
-  const label = value.startsWith("https://") ? "Copy URL" : "Copy command";
+  const label = value.startsWith("https://") ? "Copy link" : "Copy command";
   const [status, setStatus] = useState(label);
   return (
     <button type="button" aria-live="polite"
